@@ -18,6 +18,7 @@
     ],
     "require": {
         "ext-dom": "*",
+        "ext-gd": "*",
         "slothsoft/farah": "^2",
         "symfony/filesystem": "^7.4"
     },

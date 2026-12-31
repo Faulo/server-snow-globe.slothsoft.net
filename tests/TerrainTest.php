@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use GuzzleHttp\Psr7\ServerRequest;
 use Slothsoft\Core\ServerEnvironment;
 use Slothsoft\Farah\RequestStrategy\LookupPageStrategy;
+use Slothsoft\Server\SnowGlobe\Terrain\PhotoStore;
 use Slothsoft\Server\SnowGlobe\Terrain\TerrainQueue;
 use Slothsoft\Server\SnowGlobe\Terrain\TileStore;
 use Symfony\Component\Filesystem\Filesystem;
@@ -153,7 +154,7 @@ final class TerrainTest extends TestCase {
             $fs->mkdir($root);
             ServerEnvironment::setCacheDirectory($root);
             foreach (['100', '250', '500', '1000', '2000', '4000'] as $size) {
-                $fs->dumpFile("$root/photos/$size/352000/352000_5584000.jpg", "cached-$size");
+                $fs->dumpFile("$root/photos/v2/$size/352000/352000_5584000.jpg", "cached-$size");
                 $response = $get('352000_5584000', $size);
                 self::assertSame(200, $response->getStatusCode());
                 self::assertSame("cached-$size", (string) $response->getBody());
@@ -163,6 +164,63 @@ final class TerrainTest extends TestCase {
             ServerEnvironment::setCacheDirectory($original);
             $fs->remove($root);
         }
+    }
+
+    public function testBorderPhotoCombinesBothProvidersAndCachesTheResult(): void {
+        $root = sys_get_temp_dir() . '/photos-' . bin2hex(random_bytes(6));
+        $urls = [];
+        $store = new PhotoStore($root, static function (string $url) use (&$urls): string {
+            $urls[] = $url;
+            $image = imagecreatetruecolor(512, 512);
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+            imagefill($image, 0, 0, 0x7f000000);
+            if (str_contains($url, 'LAYERS=sn_dop_020')) {
+                imagefilledrectangle($image, 0, 0, 255, 511, 0xff0000);
+            } else {
+                imagefilledrectangle($image, 256, 0, 511, 511, 0x0000ff);
+            }
+            ob_start();
+            imagepng($image);
+            return ob_get_clean();
+        });
+        try {
+            $file = $store->get('288000_5576000', '4000');
+            $photo = imagecreatefromjpeg((string) $file);
+            self::assertGreaterThan(240, imagecolorat($photo, 100, 256) >> 16);
+            self::assertGreaterThan(240, imagecolorat($photo, 400, 256) & 255);
+            self::assertSame((string) $file, (string) $store->get('288000_5576000', '4000'));
+            self::assertCount(2, $urls);
+            self::assertStringContainsString('LAYERS=sn_dop_020', $urls[0]);
+            self::assertStringContainsString('LAYERS=by_dop20c', $urls[1]);
+            foreach ($urls as $url) {
+                self::assertStringContainsString('CRS=EPSG:25833', $url);
+                self::assertStringContainsString('BBOX=288000,5576000,292000,5580000', $url);
+            }
+        } finally {
+            (new Filesystem())->remove($root);
+        }
+    }
+
+    public function testTransparentPhotosAndOutsideTilesHaveNoCoverage(): void {
+        $urls = [];
+        $store = new PhotoStore(sys_get_temp_dir() . '/photos-' . bin2hex(random_bytes(6)), static function (string $url) use (&$urls): string {
+            $urls[] = $url;
+            $image = imagecreatetruecolor(512, 512);
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+            imagefill($image, 0, 0, 0x7fffffff);
+            ob_start();
+            imagepng($image);
+            return ob_get_clean();
+        });
+        self::assertNull($store->get('-100_5587000', '100'));
+        self::assertNull($store->get('0_0', '250'));
+        self::assertNull($store->get('80500_5552250', '250'));
+        self::assertNull($store->get('411500_5656000', '250'));
+        self::assertCount(2, $urls);
+        self::assertStringContainsString('LAYERS=by_dop20c', $urls[0]);
+        self::assertStringContainsString('LAYERS=sn_dop_020', $urls[1]);
     }
 
     public function testFarahCatalog(): void {

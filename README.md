@@ -26,7 +26,11 @@ The numeric arguments are the southwest corner in even UTM 33N kilometres. With 
 
 ## HTTP contract for version 1
 
-The phone can request [a map photo](https://snow-globe.ddev.site/Terrain?tile=352000_5584000&layer=photo&size=4000) without importing a 3D block. Use `layer=photo` and `size` in metres (100, 250, 500, 1000, 2000 or 4000). Both southwest coordinates must align to that grid. Farah caches 512 × 512 JPEGs from the [GeoSN DOP RGB WMS](https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest?SERVICE=WMS&REQUEST=GetCapabilities) under `cache/photos` by grid and tile. They can be removed to reclaim space. This layer has no revision parameter. Tiles beyond the published extent return 404, and failed upstream images return 502.
+The phone can request [a map photo](https://snow-globe.ddev.site/Terrain?tile=352000_5584000&layer=photo&size=4000) without importing a 3D block. Use `layer=photo` and `size` in metres (100, 250, 500, 1000, 2000 or 4000). Both southwest coordinates must align to that grid. Farah returns a 512 × 512 JPEG and caches it under `cache/photos/v2`. The aerial layer supports Saxony and Bavaria. The GDAL terrain importer and 3D catalogue still cover Saxony only.
+
+The server checks provider extents, requests transparent DOP20 PNGs in EPSG:25833 and uses PHP GD to combine them. An opaque GeoSN tile needs no second request. Near the border, the [Bavarian WMS](https://geodatenonline.bayern.de/geodatenonline/seiten/wms_dop20cm) fills in imagery over the [GeoSN layer](https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest?SERVICE=WMS&REQUEST=GetCapabilities) wherever it supplies pixels. Missing coverage returns 404, including fully transparent tiles. A failed upstream request returns 502 so it cannot poison the cache. Use signed, aligned metre coordinates without leading zeroes. This layer has no revision parameter.
+
+Try [Munich](https://snow-globe.ddev.site/Terrain?layer=photo&tile=245250_5337000&size=250), [Aschaffenburg](https://snow-globe.ddev.site/Terrain?layer=photo&tile=80500_5552250&size=250) and [the state border near Hof](https://snow-globe.ddev.site/Terrain?layer=photo&tile=288000_5576000&size=4000).
 
 `GET /Terrain` returns the grid, layer formats, credit, licence and current blocks. Each block lists its source URLs, revision and available tiles. Tile IDs contain the southwest easting and northing in metres, separated by an underscore. Both coordinates are multiples of 250 in ETRS89 / UTM 33N (EPSG:25833). Heights use DHHN2016 (EPSG:7837).
 
@@ -75,5 +79,7 @@ The existing volume on groke is already prepared. Redeployments reuse it.
 DDEV and Swarm use [OSGeo's Ubuntu Small image](https://github.com/OSGeo/gdal/tree/master/docker). The rolling tag `ubuntu-small-latest` can include prereleases. The versioned tag `ubuntu-small-3.13.4` also passed a local import. Use matching tags in both Compose files.
 
 ## Attribution
+
+Bayerische Vermessungsverwaltung – [www.geodaten.bayern.de](https://www.geodaten.bayern.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). SnowGlobe crops, resamples, composites and JPEG-encodes aerial imagery. See the [Bavarian attribution requirements](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html).
 
 GeoSN, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). SnowGlobe crops, resamples, converts and adjusts the data as described above. Keep the credit, licence and notice of modifications with published map data and in client credits. See [GeoSN usage terms](https://www.geodaten.sachsen.de/rechtsgrundlagen-und-nutzungsbedingungen-4509.html).
