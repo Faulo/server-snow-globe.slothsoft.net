@@ -15,3 +15,9 @@ button:hover, button:focus-visible, button[aria-pressed=true] { outline: 3px sol
 nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 footer, main { border-top: 1px solid #34476e; padding-top: 1.5rem; }
 @media (max-width: 720px) { main { display: block; } header a { margin: 0; } }
+form { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.5rem; }
+form input, form button { font: inherit; border-radius: .3rem; padding: .4rem .8rem; }
+form input { background: #203058; border: 1px solid #536592; color: inherit; font-family: monospace; }
+form button { background: #ffca80; font-weight: bold; color: #101933; }
+form button:disabled { opacity: .6; }
+#status { font-size: .9rem; color: #afc4ee; }

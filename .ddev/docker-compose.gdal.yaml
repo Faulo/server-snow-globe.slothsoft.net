@@ -1,0 +1,17 @@
+services:
+  gdal:
+    container_name: ddev-${DDEV_SITENAME}-gdal
+    image: ghcr.io/osgeo/gdal:ubuntu-small-latest
+    user: "${DDEV_UID}:${DDEV_GID}"
+    working_dir: /var/www/html
+    # On a fresh checkout the first Mutagen sync may still be in progress.
+    command: ["sh", "-c", "until test -r src/Terrain/worker.py; do sleep 2; done; exec python3 -Bu src/Terrain/worker.py"]
+    restart: on-failure
+    environment:
+      TERRAIN_SOURCES: /var/www/html/cache/geosn
+    # Use the same filesystem even when DDEV synchronizes the project with Mutagen.
+    volumes_from:
+      - web
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}

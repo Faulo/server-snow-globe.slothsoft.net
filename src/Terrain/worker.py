@@ -1,0 +1,73 @@
+"""One persistent consumer per Farah data volume. Pending jobs survive restarts."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import traceback
+from urllib.error import HTTPError
+
+from compiler import BLOCK, SIZE, compile_block, project, write_json
+
+ROOT = Path("data/terrain").resolve()
+
+
+def process(root, job):
+    request = json.loads(job.read_text())
+    tile = None
+    if "at" in request:
+        x, y = project(*request["at"])
+        tile = f"{x - x % SIZE}_{y - y % SIZE}"
+        east, north = x // BLOCK * 2, y // BLOCK * 2
+    else:
+        east, north = request["block"]
+    result = compile_block(root, east, north, request.get("refresh", False))
+    entries = result["tiles"]
+    return {"block": result["block"], "tile": tile, "revision": result["revision"],
+            "tiles": len(entries), "buildings": sum(t["buildingCount"] for t in entries)}
+
+
+def run_job(root, job):
+    cli = job.stem.startswith("cli-")
+    print(f"Processing {job.stem}")
+    try:
+        result = process(root, job)
+        print(f"Published {result['block']} @ {result['revision']} ({result['tiles']} tiles)")
+    except Exception as error:
+        missing = isinstance(error, HTTPError) and error.code == 404
+        result = {"error": 404 if missing else 503}
+        traceback.print_exc()
+
+    if cli or "error" in result:
+        temp = job.with_suffix(".tmp")
+        write_json(temp, result)
+        temp.replace(job.with_suffix(".result"))
+    job.unlink()
+
+
+def code_version():
+    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py"))
+
+
+def main():
+    queue = ROOT / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    version = code_version()
+    with (queue / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        print(f"Watching {queue}")
+        while True:
+            # Jenkins replaces src on the shared app volume during publication.
+            if code_version() != version:
+                os.execv(sys.executable, [sys.executable, "-Bu", __file__])
+            jobs = sorted(queue.glob("*.job"), key=lambda file: file.stat().st_mtime_ns)
+            if jobs:
+                run_job(ROOT, jobs[0])
+            else:
+                time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

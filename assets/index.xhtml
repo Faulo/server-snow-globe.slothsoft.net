@@ -8,6 +8,12 @@
     </head>
     <body>
         <header><strong>SnowGlobe</strong> Terrain explorer <a href="/Terrain">Catalogue JSON</a></header>
+        <form id="request">
+            <label for="tile-id">UTM 33N tile</label>
+            <input id="tile-id" required="required" pattern="[0-9]{6}_[0-9]{7}" value="354500_5588250" />
+            <button type="submit">Load tile</button>
+            <span id="status" role="status"></span>
+        </form>
         <main>
             <section>
                 <label for="blocks">Saxony · 2 km blocks</label>

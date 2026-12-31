@@ -3,69 +3,58 @@ declare(strict_types = 1);
 
 namespace Slothsoft\Server\SnowGlobe;
 
-use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use GuzzleHttp\Psr7\ServerRequest;
+use Slothsoft\Core\ServerEnvironment;
 use Slothsoft\Farah\RequestStrategy\LookupPageStrategy;
-use Slothsoft\Server\SnowGlobe\Terrain\Buildings;
-use Slothsoft\Server\SnowGlobe\Terrain\GeoSn;
-use Slothsoft\Server\SnowGlobe\Terrain\TileCompiler;
+use Slothsoft\Server\SnowGlobe\Terrain\TerrainQueue;
 use Slothsoft\Server\SnowGlobe\Terrain\TileStore;
 use Symfony\Component\Filesystem\Filesystem;
 
 final class TerrainTest extends TestCase {
 
-    public function testSourceGrid(): void {
-        $source = new GeoSn(354, 5586);
-        self::assertSame('lod2_33354_5586_2_sn.gml', $source->member('lod2'));
-        self::assertStringEndsWith('/dop20rgb_33354_5586_2_sn_tiff.zip', $source->urls()['dop20rgb']);
-        $this->expectException(InvalidArgumentException::class);
-        new GeoSn(355, 5586);
-    }
-
-    public function testCropsPreserveAdjacentSamplesAndNorthFirstOrder(): void {
-        $grid = str_repeat("\0", 2000 * 2000 * 2);
-        $grid = substr_replace($grid, pack('v*', 9201, 9202), 249 * 2, 4);
-        $grid = substr_replace($grid, pack('v*', 9203, -32768), 2 * (250 * 2000 - 1), 4);
-        $left = TileCompiler::crop($grid, 0, 0);
-        self::assertSame(125000, strlen($left));
-        self::assertSame(pack('v', 9201), substr($left, 498, 2));
-        self::assertSame(pack('v', 9202), substr(TileCompiler::crop($grid, 1, 0), 0, 2));
-        self::assertSame(pack('v', 9203), substr(TileCompiler::crop($grid, 7, 0), -2));
-        self::assertSame("\0\x80", substr(TileCompiler::crop($grid, 0, 1), 0, 2));
-    }
-
-    public function testBuildingCrossingBoundaryHasOneOwnerAndLocalUnityAxes(): void {
-        $xml = <<<'XML'
-            <b:Building xmlns:g="http://www.opengis.net/gml" xmlns:b="http://www.opengis.net/citygml/building/1.0" g:id="house">
-                <g:lowerCorner>354249 5586000 950</g:lowerCorner>
-                <g:upperCorner>354251 5586010 960</g:upperCorner>
-                <b:RoofSurface>
-                    <g:Polygon>
-                        <g:posList>354249 5586000 960 354251 5586010 960 354251 5586000 960 354249 5586000 960</g:posList>
-                    </g:Polygon>
-                </b:RoofSurface>
-                <b:WallSurface>
-                    <g:Polygon>
-                        <g:posList>354249 5586000 960 354251 5586000 960 354251 5586000 0 354249 5586000 960</g:posList>
-                    </g:Polygon>
-                </b:WallSurface>
-            </b:Building>
-            XML;
-        $file = tempnam(sys_get_temp_dir(), 'geo');
+    public function testOnlyOneJobIsQueuedForNeighbouringTiles(): void {
+        $fs = new Filesystem();
+        $root = sys_get_temp_dir() . '/terrain-' . bin2hex(random_bytes(6));
+        $queue = new TerrainQueue($root);
         try {
-            file_put_contents($file, $xml);
-            $grid = str_repeat(pack('v', -32768), 2000 * 2000);
-            $grid = substr_replace($grid, pack('v', 9501), (1999 * 2000 + 251) * 2, 2);
-            $buildings = iterator_to_array(Buildings::read($file, 354000, 5586000, $grid));
-            self::assertSame(['354250_5586000'], array_keys($buildings));
-            $roof = $buildings['354250_5586000']['surfaces'][0];
-            self::assertTrue($roof['roof']);
-            self::assertTrue($buildings['354250_5586000']['adjustedWalls']);
-            self::assertSame(950.1, $buildings['354250_5586000']['surfaces'][1]['rings'][0]['xyz'][7]);
-            self::assertEquals([-1, 960, 0, 1, 960, 10, 1, 960, 0], $roof['rings'][0]['xyz']);
+            self::assertSame(404, $queue->request('100000_1000000'));
+            self::assertSame(202, $queue->request('355500_5587000'));
+            self::assertSame(202, $queue->request('354000_5586000'));
+            $job = "$root/queue/354_5586.job";
+            self::assertSame([$job], glob("$root/queue/*.job"));
+            self::assertSame(['block' => [354, 5586]], json_decode(file_get_contents($job), true));
+
+            $fs->remove($job);
+            $failure = "$root/queue/354_5586.result";
+            $fs->dumpFile($failure, '{"error":404}');
+            self::assertSame(404, $queue->request('355500_5587000'));
+            $fs->dumpFile($failure, '{"error":503}');
+            self::assertSame(503, $queue->request('355500_5587000'));
+            self::assertFileDoesNotExist($job);
+            $fs->touch($failure, time() - 70);
+            clearstatcache();
+            self::assertSame(202, $queue->request('355500_5587000'));
+            self::assertFileExists($job);
         } finally {
-            unlink($file);
+            $fs->remove($root);
+        }
+    }
+
+    public function testQueueLimitsPendingImportsAndSkipsMissingTilesInPublishedBlocks(): void {
+        $fs = new Filesystem();
+        $root = sys_get_temp_dir() . '/terrain-' . bin2hex(random_bytes(6));
+        $queue = new TerrainQueue($root);
+        try {
+            $fs->dumpFile("$root/v1/354_5586/current", '0123456789abcdef');
+            self::assertSame(404, $queue->request('355500_5587000'));
+            for ($i = 0; $i < 8; $i ++) {
+                $fs->dumpFile("$root/queue/$i.job", '{}');
+            }
+            self::assertSame(503, $queue->request('352000_5588000'));
+        } finally {
+            $fs->remove($root);
         }
     }
 
@@ -93,7 +82,43 @@ final class TerrainTest extends TestCase {
         }
     }
 
-    /** @dataProvider invalidQueries */
+    public function testFarahWaitsForPublicationAndNeverQueuesPinnedRequests(): void {
+        $fs = new Filesystem();
+        $original = ServerEnvironment::getDataDirectory();
+        $root = sys_get_temp_dir() . '/terrain-' . bin2hex(random_bytes(6));
+        $fs->mkdir($root);
+        $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
+        $get = static fn(array $query) => (new LookupPageStrategy())->process($request->withQueryParams($query));
+        $tile = '355500_5587000';
+        $revision = '0123456789abcdef';
+        $block = "$root/terrain/v1/354_5586";
+        $job = "$root/terrain/queue/354_5586.job";
+        try {
+            ServerEnvironment::setDataDirectory($root);
+            $pinned = ['tile' => $tile, 'layer' => 'height', 'revision' => $revision];
+            self::assertSame(404, $get($pinned)->getStatusCode());
+            self::assertFileDoesNotExist($job);
+            $response = $get(['tile' => $tile]);
+            self::assertSame(202, $response->getStatusCode());
+            self::assertSame('3', $response->getHeaderLine('Retry-After'));
+            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+            self::assertFileExists($job);
+
+            $fs->dumpFile("$block/$revision/$tile/height.bin", 'height');
+            $fs->dumpFile("$block/$revision/block.json", json_encode(['revision' => $revision, 'tiles' => [['id' => $tile]]]));
+            $fs->dumpFile("$block/current", $revision);
+            $fs->remove($job);
+            self::assertSame(200, $get(['tile' => $tile])->getStatusCode());
+            self::assertSame(200, $get($pinned)->getStatusCode());
+            self::assertSame(404, $get(['tile' => '355750_5587000'])->getStatusCode());
+            self::assertFileDoesNotExist($job);
+        } finally {
+            ServerEnvironment::setDataDirectory($original);
+            $fs->remove($root);
+        }
+    }
+
+    #[DataProvider('invalidQueries')]
     public function testFarahRejectsInvalidRequest(array $query): void {
         $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
         $response = (new LookupPageStrategy())->process($request->withQueryParams($query));

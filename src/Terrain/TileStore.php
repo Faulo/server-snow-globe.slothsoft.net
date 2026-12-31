@@ -18,9 +18,10 @@ final class TileStore {
 
     public function __construct(private readonly string $root) {}
 
-    public function catalog(): array {
+    public function catalog(string $tile = ''): array {
         $blocks = [];
-        foreach (glob("$this->root/*/current") as $pointer) {
+        $pattern = $tile === '' ? '*' : self::blockFor($tile);
+        foreach (glob("$this->root/$pattern/current") as $pointer) {
             $revision = trim(file_get_contents($pointer));
             $blocks[] = json_decode(file_get_contents(dirname($pointer) . "/$revision/block.json"), true, flags: JSON_THROW_ON_ERROR);
         }
@@ -43,15 +44,21 @@ final class TileStore {
         return intdiv($metres, self::BLOCK) * intdiv(self::BLOCK, 1000);
     }
 
-    public function find(string $tile, string $layer, string $revision): ?SplFileInfo {
+    public static function blockFor(string $tile): string {
         if (! preg_match('/^([0-9]{6})_([0-9]{7})$/D', $tile, $match)
-            || $match[1] % self::SIZE || $match[2] % self::SIZE || ! isset(self::FILES[$layer])
-            || ($revision !== '' && ! preg_match('/^[a-f0-9]{16}$/D', $revision))) {
-            throw new InvalidArgumentException('Expected an aligned east_north tile, layer and optional revision.');
+            || $match[1] % self::SIZE || $match[2] % self::SIZE) {
+            throw new InvalidArgumentException('Expected an aligned east_north tile.');
         }
         $east = self::blockKm((int) $match[1]);
         $north = self::blockKm((int) $match[2]);
-        $block = "$this->root/{$east}_$north";
+        return "{$east}_$north";
+    }
+
+    public function find(string $tile, string $layer, string $revision): ?SplFileInfo {
+        if (! isset(self::FILES[$layer]) || ($revision !== '' && ! preg_match('/^[a-f0-9]{16}$/D', $revision))) {
+            throw new InvalidArgumentException('Expected a valid layer and optional revision.');
+        }
+        $block = $this->root . '/' . self::blockFor($tile);
         if (! is_file("$block/current")) {
             return null;
         }
