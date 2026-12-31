@@ -12,6 +12,7 @@ final class TerrainParameterFilter extends AbstractMapParameterFilter {
         return [
             'tile' => new StringSanitizer(),
             'layer' => new StringSanitizer(),
+            'size' => new StringSanitizer(),
             'revision' => new StringSanitizer()
         ];
     }

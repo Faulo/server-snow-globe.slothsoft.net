@@ -127,12 +127,42 @@ final class TerrainTest extends TestCase {
 
     public static function invalidQueries(): array {
         return [
+            [['tile' => '354000_5586000', 'layer' => 'photo', 'size' => '4000']],
+            [['tile' => '354000_5586000', 'layer' => 'photo', 'size' => '1']],
+            [['tile' => '../354000_5586000', 'layer' => 'photo', 'size' => '500']],
+            [['tile' => '354000_5586000', 'layer' => 'photo', 'size' => '500', 'revision' => '0123456789abcdef']],
             [['tile' => '355501_5587000', 'layer' => 'height']],
             [['tile' => '355500_5587000', 'layer' => '../current']],
             [['tile' => '../355500_5587000', 'layer' => 'height']],
             [['tile' => '355500_5587000', 'layer' => 'height', 'revision' => '..']],
             [['layer' => 'height']]
         ];
+    }
+
+    public function testMapPhotosUseSeparateGridsAndRejectOutOfRangeTiles(): void {
+        $fs = new Filesystem();
+        $original = ServerEnvironment::getCacheDirectory();
+        $root = sys_get_temp_dir() . '/photos-' . bin2hex(random_bytes(6));
+        $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
+        $get = static fn(string $tile, string $size) => (new LookupPageStrategy())->process($request->withQueryParams([
+            'tile' => $tile,
+            'size' => $size,
+            'layer' => 'photo'
+        ]));
+        try {
+            $fs->mkdir($root);
+            ServerEnvironment::setCacheDirectory($root);
+            foreach (['100', '250', '500', '1000', '2000', '4000'] as $size) {
+                $fs->dumpFile("$root/photos/$size/352000/352000_5584000.jpg", "cached-$size");
+                $response = $get('352000_5584000', $size);
+                self::assertSame(200, $response->getStatusCode());
+                self::assertSame("cached-$size", (string) $response->getBody());
+            }
+            self::assertSame(404, $get('100000_1000000', '4000')->getStatusCode());
+        } finally {
+            ServerEnvironment::setCacheDirectory($original);
+            $fs->remove($root);
+        }
     }
 
     public function testFarahCatalog(): void {

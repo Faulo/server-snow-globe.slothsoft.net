@@ -17,6 +17,7 @@ use Slothsoft\Farah\Module\Executable\ExecutableStrategies;
 use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\ChunkWriterResultBuilder;
 use Slothsoft\Farah\Module\Executable\ResultBuilderStrategy\FileInfoResultBuilder;
 use Slothsoft\Server\SnowGlobe\Terrain\TerrainQueue;
+use Slothsoft\Server\SnowGlobe\Terrain\PhotoStore;
 use Slothsoft\Server\SnowGlobe\Terrain\TileStore;
 
 final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
@@ -29,6 +30,14 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
         $layer = $typedArgs->get('layer', '');
         $revision = $typedArgs->get('revision', '');
         try {
+            if ($layer === 'photo' && $revision === '') {
+                $photos = new PhotoStore(ServerEnvironment::getCacheDirectory() . '/photos');
+                $file = $photos->get($tile, $typedArgs->get('size', ''));
+                if ($file === null) {
+                    throw new HttpStatusException('Outside aerial coverage.', StatusCode::STATUS_NOT_FOUND);
+                }
+                return new ExecutableStrategies(new FileInfoResultBuilder($file));
+            }
             if ($layer === '' && $revision === '') {
                 $catalog = $store->catalog($tile);
                 if ($tile === '' || in_array($tile, array_column($catalog['blocks'][0]['tiles'] ?? [], 'id'), true)) {

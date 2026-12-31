@@ -26,6 +26,8 @@ The numeric arguments are the southwest corner in even UTM 33N kilometres. With 
 
 ## HTTP contract for version 1
 
+The phone can request [a map photo](https://snow-globe.ddev.site/Terrain?tile=352000_5584000&layer=photo&size=4000) without importing a 3D block. Use `layer=photo` and `size` in metres (100, 250, 500, 1000, 2000 or 4000). Both southwest coordinates must align to that grid. Farah caches 512 × 512 JPEGs from the [GeoSN DOP RGB WMS](https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest?SERVICE=WMS&REQUEST=GetCapabilities) under `cache/photos` by grid and tile. They can be removed to reclaim space. This layer has no revision parameter. Tiles beyond the published extent return 404, and failed upstream images return 502.
+
 `GET /Terrain` returns the grid, layer formats, credit, licence and current blocks. Each block lists its source URLs, revision and available tiles. Tile IDs contain the southwest easting and northing in metres, separated by an underscore. Both coordinates are multiples of 250 in ETRS89 / UTM 33N (EPSG:25833). Heights use DHHN2016 (EPSG:7837).
 
 Use [`GET /Terrain?tile=354500_5588250`](https://snow-globe.ddev.site/Terrain?tile=354500_5588250) to request a specific tile. A successful response has the same structure as the [catalogue](https://snow-globe.ddev.site/Terrain), with just the containing block. Unversioned layer requests also trigger preparation. Requests for the full catalogue or a pinned revision never start imports.
