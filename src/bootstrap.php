@@ -16,10 +16,6 @@ ServerEnvironment::setCacheDirectory($root . DIRECTORY_SEPARATOR . 'cache');
 ServerEnvironment::setLogDirectory($root . DIRECTORY_SEPARATOR . 'log');
 ServerEnvironment::setDataDirectory($root . DIRECTORY_SEPARATOR . 'data');
 
-Kernel::setCurrentSitemap('farah://slothsoft@snow-globe.slothsoft.net/sitemap');
-Kernel::setTrackingEnabled(false);
-Dictionary::setSupportedLanguages('en-us');
-
 Module::registerWithXmlManifestAndDefaultAssets('slothsoft@snow-globe.slothsoft.net', $root . DIRECTORY_SEPARATOR . 'assets');
 
 if ($file = getenv('MYSQL_ROOT_PASSWORD_FILE') and $password = file_get_contents($file)) {

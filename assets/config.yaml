@@ -1,0 +1,7 @@
+slothsoft:
+  farah:
+    routing:
+      defaultModuleAuthority: slothsoft@snow-globe.slothsoft.net
+      sitemap: 'farah://slothsoft@snow-globe.slothsoft.net/sitemap'
+    translation:
+      supportedLanguages: ['en-us']
