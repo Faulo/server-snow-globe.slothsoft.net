@@ -1,0 +1,24 @@
+name: snow-globe
+type: php
+docroot: html
+php_version: "8.6"
+webserver_type: generic
+web_extra_daemons:
+  - name: apache2
+    command: /usr/sbin/apache2ctl -D FOREGROUND
+    directory: /var/www/html
+web_extra_exposed_ports:
+  - name: apache2
+    container_port: 80
+    http_port: 80
+    https_port: 443
+xdebug_enabled: false
+database:
+  type: mariadb
+  version: "11.8"
+composer_version: "2"
+disable_upload_dirs_warning: true
+web_environment:
+  - SERVER_NAME=snow-globe.ddev.site
+webimage_extra_packages:
+  - libapache2-mod-fcgid

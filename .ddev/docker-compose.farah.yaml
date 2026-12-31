@@ -1,0 +1,10 @@
+services:
+  web:
+    environment:
+      FARAH_APP_ROOT: "/var/www/html"
+      FARAH_AUTOLOAD_FILE: "vendor/autoload.php"
+      FARAH_PAGE_TYPE: html
+      MYSQL_HOST: db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+
