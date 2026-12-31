@@ -1,7 +1,7 @@
 name: snow-globe
 type: php
 docroot: html
-php_version: "8.6"
+php_version: "8.5"
 webserver_type: generic
 web_extra_daemons:
   - name: apache2

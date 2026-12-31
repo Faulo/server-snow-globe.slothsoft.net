@@ -1,0 +1,19 @@
+{
+    "name": "slothsoft/snow-globe.slothsoft.net",
+    "type": "project",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Slothsoft\\SnowGlobeSlothsoftNet\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Daniel Schulz",
+            "email": "faulolio@gmail.com"
+        }
+    ],
+    "require": {
+        "slothsoft/farah": "^1.31"
+    }
+}

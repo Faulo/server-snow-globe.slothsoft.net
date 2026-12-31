@@ -10,6 +10,6 @@ use Slothsoft\FarahTesting\Module\AbstractSitemapTest;
 final class SitemapTest extends AbstractSitemapTest {
     
     protected static function loadSitesAsset(): AssetInterface {
-        return (new AssetConfigurationField('farah://$COMPOSER_VENDOR@$COMPOSER_MODULE/sitemap'))->getValue();
+        return (new AssetConfigurationField('farah://slothsoft@snow-globe.slothsoft.net/sitemap'))->getValue();
     }
 }
