@@ -1,10 +1,9 @@
 services:
   gdal:
     image: ghcr.io/osgeo/gdal:ubuntu-small-latest
-    user: "33:33"
+    user: www-data
     working_dir: /var/www
-    # The stack can start before Jenkins has published src.
-    command: ["sh", "-c", "until test -r src/Terrain/worker.py; do sleep 5; done; exec python3 -Bu src/Terrain/worker.py"]
+    command: python3 -Bu src/Terrain/worker.py
     volumes:
       - farah-app:/var/www:ro
       - farah-data:/var/www/data

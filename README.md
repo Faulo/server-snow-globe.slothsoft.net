@@ -60,7 +60,15 @@ To bound downloads from public requests, Farah admits at most eight queued jobs 
 
 ## Swarm deployment
 
-Combine `.devops/docker-compose.yml` with `.devops/docker-compose.gdal.yml`. The latter adds one worker on groke. It reads `src/Terrain` from the existing read-only `farah-app` mount. Both services need write access to `farah-data/terrain` as UID and GID 33. Production keeps source archives in `data/terrain/sources`. The worker waits for the first Jenkins publication. The existing publish step includes `src` and excludes the development CLI in `bin`.
+Combine `.devops/docker-compose.yml` with `.devops/docker-compose.gdal.yml`. The latter runs one worker on groke as `www-data`, the same account used by Farah. Jenkins publishes `src/Terrain` to the worker's read-only `farah-app` mount. The worker needs that first publication before it can start. Production keeps source archives in `data/terrain/sources`.
+
+When provisioning a **new** `snow-globe_farah-data` volume, create its `terrain` directory once with ownership for `www-data`. With the frontend running, execute the following command as root inside its container.
+
+```sh
+install -d -o www-data -g www-data -m 0755 /var/www/data/terrain
+```
+
+The existing volume on groke is already prepared. Redeployments reuse it.
 
 DDEV and Swarm use [OSGeo's Ubuntu Small image](https://github.com/OSGeo/gdal/tree/master/docker). The rolling tag `ubuntu-small-latest` can include prereleases. The versioned tag `ubuntu-small-3.13.4` also passed a local import. Use matching tags in both Compose files.
 
