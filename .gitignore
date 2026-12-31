@@ -18,3 +18,5 @@ $RECYCLE.BIN/
 /data/
 /cache/
 /log/
+
+.cache

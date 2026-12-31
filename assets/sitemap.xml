@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<domain xmlns="http://schema.slothsoft.net/farah/sitemap" version="1.1" name="snow-globe.slothsoft.net" title="SnowGlobe" vendor="slothsoft" module="snow-globe.slothsoft.net" ref="index" status-active="" status-public="">
+    <file name="viewer.js" ref="viewer" status-active="" />
+    <file name="style.css" ref="style" status-active="" />
+    <file name="Terrain" ref="api/terrain" status-active="" />
+</domain>

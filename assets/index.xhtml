@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+    <head>
+        <title>SnowGlobe terrain</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="stylesheet" href="/style.css" />
+        <script defer="defer" src="/viewer.js"></script>
+    </head>
+    <body>
+        <header><strong>SnowGlobe</strong> Terrain explorer <a href="/Terrain">Catalogue JSON</a></header>
+        <main>
+            <section>
+                <label for="blocks">Saxony · 2 km blocks</label>
+                <select id="blocks"></select>
+                <div id="map" aria-label="Tile selector"></div>
+                <p>North up · Select a 250 m square. Empty squares have no prepared data.</p>
+            </section>
+            <section>
+                <label>UTM 33N · southwest corner</label>
+                <h1 id="tile">Loading…</h1>
+                <div id="preview"></div>
+                <p id="details" role="status"></p>
+                <nav id="links"></nav>
+            </section>
+        </main>
+        <footer>Source: <a href="https://www.geodaten.sachsen.de/">GeoSN</a>, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>. Data adapted for SnowGlobe.</footer>
+    </body>
+</html>
