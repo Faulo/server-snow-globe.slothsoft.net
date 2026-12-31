@@ -19,4 +19,9 @@ $RECYCLE.BIN/
 /cache/
 /log/
 
-.cache
+# == DDEV ==
+/.reports/
+/.cache/
+
+# == Python ==
+__pycache__
