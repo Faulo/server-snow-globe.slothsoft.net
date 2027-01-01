@@ -15,6 +15,48 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class TerrainTest extends TestCase {
 
+    public function testGroundLookupQueuesOnceAndServesNativeSamples(): void {
+        $fs = new Filesystem();
+        $original = ServerEnvironment::getDataDirectory();
+        $root = sys_get_temp_dir() . '/ground-' . bin2hex(random_bytes(6));
+        $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
+        $get = static fn(string $tile) => (new LookupPageStrategy())->process($request->withQueryParams([
+            'tile' => $tile,
+            'layer' => 'ground'
+        ]));
+        try {
+            $fs->mkdir($root);
+            ServerEnvironment::setDataDirectory($root);
+            self::assertSame(400, $get('245249_5336960')->getStatusCode());
+            self::assertSame(404, $get('0_0')->getStatusCode());
+            $tile = '245248_5336960';
+            $response = $get($tile);
+            self::assertSame(202, $response->getStatusCode());
+            self::assertSame('3', $response->getHeaderLine('Retry-After'));
+            self::assertSame(202, $get($tile)->getStatusCode());
+            $jobs = glob("$root/terrain/queue/*.job");
+            self::assertCount(1, $jobs);
+            self::assertSame(['ground' => [245248, 5336960]], json_decode(file_get_contents($jobs[0]), true));
+            $bytes = pack('a4VVV', 'SGH1', 25832, 691456, 5334272);
+            $file = "$root/terrain/ground/$tile.bin";
+            $fs->dumpFile($file, $bytes);
+            $ready = $get($tile);
+            self::assertSame(200, $ready->getStatusCode());
+            self::assertSame($bytes, (string) $ready->getBody());
+            $photos = new PhotoStore($root, static function (string $url): string {
+                self::assertStringContainsString('CRS=EPSG:25832', $url);
+                self::assertStringContainsString('BBOX=691456.5,5334272.5,691968.5,5334784.5', $url);
+                ob_start();
+                imagepng(imagecreatetruecolor(1024, 1024));
+                return ob_get_clean();
+            });
+            self::assertSame(1024, getimagesize((string) $photos->ground(new \SplFileInfo($file)))[0]);
+        } finally {
+            ServerEnvironment::setDataDirectory($original);
+            $fs->remove($root);
+        }
+    }
+
     public function testOnlyOneJobIsQueuedForNeighbouringTiles(): void {
         $fs = new Filesystem();
         $root = sys_get_temp_dir() . '/terrain-' . bin2hex(random_bytes(6));
@@ -69,7 +111,8 @@ final class TerrainTest extends TestCase {
             $first = '0123456789abcdef';
             $second = '123456789abcdef0';
             $fs->dumpFile("$block/$first/$tile/height.bin", 'original');
-            self::assertSame([], $store->catalog()['blocks']);
+            $unpublished = $store->catalog();
+            self::assertSame([], $unpublished['blocks']);
             self::assertNull($store->find($tile, 'height', ''));
             $fs->dumpFile("$block/$second/$tile/height.bin", 'update');
             $fs->dumpFile("$block/$second/block.json", json_encode(['revision' => $second]));

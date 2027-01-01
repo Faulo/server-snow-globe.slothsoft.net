@@ -21,10 +21,32 @@ final class PhotoStore {
 
     public function __construct(private readonly string $root, private readonly ?Closure $fetch = null) {}
 
+    /** Align the orthophoto to the first and last sample centres in the native CRS. */
+    public function ground(SplFileInfo $file): SplFileInfo {
+        $header = file_get_contents((string) $file, false, null, 0, 16);
+        $info = unpack('a4magic/Vepsg/Vwest/Vsouth', $header);
+        $epsg = $info['epsg'];
+        if ($info['magic'] !== 'SGH1' || ! in_array($epsg, [25832, 25833], true)) {
+            throw new InvalidArgumentException('Invalid ground header.');
+        }
+        $west = $info['west'] + 0.5;
+        $south = $info['south'] + 0.5;
+        $path = "$this->root/ground/$epsg/{$west}_$south.jpg";
+        if (! is_file($path)) {
+            [$endpoint, $layer] = self::SOURCES[$epsg === 25833 ? 0 : 1];
+            $bounds = implode(',', [$west, $south, $west + 512, $south + 512]);
+            $url = "$endpoint?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=$layer&STYLES=&CRS=EPSG:$epsg"
+                . "&FORMAT=image/png&TRANSPARENT=TRUE&WIDTH=1024&HEIGHT=1024&BBOX=$bounds";
+            $photo = $this->load($url, 1024);
+            $this->save($photo, $path);
+        }
+        return new SplFileInfo($path);
+    }
+
     public function get(string $tile, string $size): ?SplFileInfo {
         if (! in_array($size, ['100', '250', '500', '1000', '2000', '4000'], true)
             || ! preg_match('/^(0|-?[1-9]\d{0,9})_(0|-?[1-9]\d{0,9})$/D', $tile, $match)
-            || $match[1] % $size || $match[2] % $size) {
+            || (int) $match[1] % (int) $size || (int) $match[2] % (int) $size) {
             throw new InvalidArgumentException('Expected an aligned photo tile and supported size.');
         }
         $east = (int) $match[1];
@@ -60,6 +82,11 @@ final class PhotoStore {
         if ($photo === null) {
             return null;
         }
+        $this->save($photo, $path);
+        return new SplFileInfo($path);
+    }
+
+    private function save(GdImage $photo, string $path): void {
         ob_start();
         try {
             imagejpeg($photo, null, 88);
@@ -68,18 +95,17 @@ final class PhotoStore {
             ob_end_clean();
         }
         (new Filesystem())->dumpFile($path, $bytes);
-        return new SplFileInfo($path);
     }
 
-    private function load(string $url): GdImage {
+    private function load(string $url, int $size = 512): GdImage {
         if ($this->fetch !== null) {
             $bytes = ($this->fetch)($url);
         } else {
             $context = stream_context_create(['http' => ['timeout' => 12, 'follow_location' => 0]]);
-            $bytes = @file_get_contents($url, false, $context, 0, 2097152);
+            $bytes = @file_get_contents($url, false, $context, 0, $size * $size * 8);
         }
         $info = $bytes === false ? false : @getimagesizefromstring($bytes);
-        if (! $info || $info[0] !== 512 || $info[1] !== 512 || $info[2] !== IMAGETYPE_PNG
+        if (! $info || $info[0] !== $size || $info[1] !== $size || $info[2] !== IMAGETYPE_PNG
             || ! ($image = @imagecreatefromstring($bytes))) {
             throw new HttpStatusException('Aerial photograph unavailable.', 502);
         }

@@ -4,6 +4,7 @@ declare(strict_types = 1);
 namespace Slothsoft\Server\SnowGlobe\Assets;
 
 use InvalidArgumentException;
+use SplFileInfo;
 use Slothsoft\Core\IO\Writable\Delegates\ChunkWriterFromChunksDelegate;
 use Slothsoft\Core\ServerEnvironment;
 use Slothsoft\Farah\Exception\HttpStatusException;
@@ -30,6 +31,18 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
         $layer = $typedArgs->get('layer', '');
         $revision = $typedArgs->get('revision', '');
         try {
+            if (in_array($layer, ['ground', 'ground-image'], true) && $revision === '') {
+                $status = (new TerrainQueue($root))->ground($tile);
+                if ($status !== 200) {
+                    $this->unavailable($status);
+                }
+                $file = new SplFileInfo("$root/ground/$tile.bin");
+                if ($layer === 'ground-image') {
+                    $photos = new PhotoStore(ServerEnvironment::getCacheDirectory() . '/photos');
+                    $file = $photos->ground($file);
+                }
+                return new ExecutableStrategies(new FileInfoResultBuilder($file));
+            }
             if ($layer === 'photo' && $revision === '') {
                 $photos = new PhotoStore(ServerEnvironment::getCacheDirectory() . '/photos');
                 $file = $photos->get($tile, $typedArgs->get('size', ''));
@@ -56,15 +69,19 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
             throw new HttpStatusException($exception->getMessage(), StatusCode::STATUS_BAD_REQUEST, $exception);
         }
         if ($revision === '') {
-            $status = (new TerrainQueue($root))->request($tile);
-            if ($status !== 404) {
-                throw new HttpStatusException($status === 202 ? 'Preparing terrain.' : 'Terrain temporarily unavailable.', $status, headers: [
-                    'Retry-After' => $status === 202 ? '3' : '60',
-                    'Cache-Control' => 'no-store',
-                    'Content-Type' => 'text/plain; charset=UTF-8'
-                ]);
-            }
+            $this->unavailable((new TerrainQueue($root))->request($tile));
         }
         throw new HttpStatusException('Terrain tile unavailable.', StatusCode::STATUS_NOT_FOUND);
+    }
+
+    private function unavailable(int $status): never {
+        if ($status === 404) {
+            throw new HttpStatusException('Terrain tile unavailable.', StatusCode::STATUS_NOT_FOUND);
+        }
+        throw new HttpStatusException($status === 202 ? 'Preparing terrain.' : 'Terrain temporarily unavailable.', $status, headers: [
+            'Retry-After' => $status === 202 ? '3' : '60',
+            'Cache-Control' => 'no-store',
+            'Content-Type' => 'text/plain; charset=UTF-8'
+        ]);
     }
 }

@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import struct
 from pathlib import Path
 import sys
 import tempfile
@@ -16,10 +17,44 @@ from osgeo import gdal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/Terrain'))
 import compiler
+import ground
 import worker
 
 
 class TerrainTest(unittest.TestCase):
+    def test_native_windows_keep_sample_bits_and_shared_edges(self):
+        def block(source, epsg, e, n):
+            ds = gdal.GetDriverByName("MEM").Create("", 1000, 1000, 1, gdal.GDT_Float32)
+            samples = (np.arange(1000) + e + (n + 999 - np.arange(1000)[:, None]) * 2) / 123.456
+            ds.GetRasterBand(1).WriteArray(samples)
+            return ds
+
+        with patch.object(ground, "read_block", side_effect=block):
+            first = ground.window(None, 25832, 1024, 1024)
+            second = ground.window(None, 25832, 1536, 1024)
+        payload = ground.encode(first, 25832, 1024, 1024)
+        self.assertEqual((b"SGH1", 25832, 768, 768), struct.unpack_from("<4siii", payload))
+        grid = np.frombuffer(payload, "<f4", offset=144).reshape(513, 513)
+        self.assertEqual(np.float32(2304 / 123.456), grid[0, 0])
+        self.assertEqual(np.float32(3840 / 123.456), grid[-1, -1])
+        np.testing.assert_array_equal(grid[:, -1], second[256:-256, 256])
+        bounds = np.frombuffer(payload, "<f4", count=32, offset=16).reshape(4, 4, 2)
+        np.testing.assert_array_equal(bounds[1, 1], [grid[0, 0], grid[256, 256]])
+
+    def test_coverage_holes_do_not_become_ground(self):
+        grid = np.full((1025, 1025), -9999, dtype="<f4")
+        grid[500, 500] = 123.456
+        data = ground.encode(grid, 25833, 0, 0)
+        bounds = np.frombuffer(data, "<f4", count=32, offset=16).reshape(4, 4, 2)
+        np.testing.assert_array_equal(bounds[1, 1], [grid[500, 500]] * 2)
+        np.testing.assert_array_equal(bounds[0, 0], [-9999] * 2)
+        self.assertEqual(-9999, struct.unpack_from("<f", data, 144)[0])
+
+    def test_bavarian_lookup_only_transforms_the_anchor(self):
+        [(epsg, x, y)] = ground.candidates(245248, 5336960)
+        self.assertEqual(25832, epsg)
+        self.assertEqual((691712, 5334528), (round(x / 256) * 256, round(y / 256) * 256))
+
     def test_project_summit(self):
         self.assertEqual((354683, 5588331), compiler.project(50.429, 12.954))
 

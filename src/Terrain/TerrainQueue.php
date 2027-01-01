@@ -3,6 +3,7 @@ declare(strict_types = 1);
 
 namespace Slothsoft\Server\SnowGlobe\Terrain;
 
+use InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -22,6 +23,27 @@ final class TerrainQueue {
         if ($east < 200 || $east > 580 || $north < 5500 || $north > 5800 || is_file("$this->root/v1/$key/current")) {
             return 404;
         }
+        return $this->submit($key, ['block' => [$east, $north]], "$this->root/v1/$key/current", 'v1/*/current', 'TERRAIN_MAX_BLOCKS', 32);
+    }
+
+    public function ground(string $tile): int {
+        if (! preg_match('/^(0|-?[1-9]\d{0,8})_(0|-?[1-9]\d{0,8})$/D', $tile, $match)
+            || (int) $match[1] % 128 || (int) $match[2] % 128) {
+            throw new InvalidArgumentException('Expected a ground lookup on the 128 m grid.');
+        }
+        $east = (int) $match[1];
+        $north = (int) $match[2];
+        if ($east < 43000 || $east > 506000 || $north < 5224000 || $north > 5730000) {
+            return 404;
+        }
+        $file = "$this->root/ground/$tile.bin";
+        if (is_file($file)) {
+            return 200;
+        }
+        return $this->submit("ground-$tile", ['ground' => [$east, $north]], $file, 'ground/*.bin', 'TERRAIN_MAX_PATCHES', 512);
+    }
+
+    private function submit(string $key, array $request, string $output, string $pattern, string $setting, int $defaultLimit): int {
         $this->fs->mkdir($this->queue);
         $lock = fopen("$this->queue/submit.lock", 'c');
         try {
@@ -29,7 +51,7 @@ final class TerrainQueue {
                 return 503;
             }
             $job = "$this->queue/$key.job";
-            if (is_file($job) || is_file("$this->root/v1/$key/current")) {
+            if (is_file($job) || is_file($output)) {
                 return 202;
             }
             $failure = "$this->queue/$key.result";
@@ -43,12 +65,12 @@ final class TerrainQueue {
             }
             // Each block can use hundreds of MiB. Bound the work a public client can initiate.
             $pending = count(glob("$this->queue/*.job"));
-            $configured = getenv('TERRAIN_MAX_BLOCKS');
-            $limit = $configured === false ? 32 : (int) $configured;
-            if ($pending >= 8 || $pending + count(glob("$this->root/v1/*/current")) >= $limit) {
+            $configured = getenv($setting);
+            $limit = $configured === false ? $defaultLimit : (int) $configured;
+            if ($pending >= 8 || $pending + count(glob("$this->root/$pattern")) >= $limit) {
                 return 503;
             }
-            $this->fs->dumpFile($job, json_encode(['block' => [$east, $north]], JSON_THROW_ON_ERROR));
+            $this->fs->dumpFile($job, json_encode($request, JSON_THROW_ON_ERROR));
             return 202;
         } finally {
             fclose($lock);

@@ -10,12 +10,15 @@ import traceback
 from urllib.error import HTTPError
 
 from compiler import BLOCK, SIZE, compile_block, project, write_json
+import ground
 
 ROOT = Path("data/terrain").resolve()
 
 
 def process(root, job):
     request = json.loads(job.read_text())
+    if "ground" in request:
+        return ground.prepare(root, *request["ground"])
     tile = None
     if "at" in request:
         x, y = project(*request["at"])
@@ -34,7 +37,7 @@ def run_job(root, job):
     print(f"Processing {job.stem}")
     try:
         result = process(root, job)
-        print(f"Published {result['block']} @ {result['revision']} ({result['tiles']} tiles)")
+        print(f"Published {result['block']} @ {result.get('revision', 'SGH1')} ({result['tiles']} tiles)")
     except Exception as error:
         missing = isinstance(error, HTTPError) and error.code == 404
         result = {"error": 404 if missing else 503}
@@ -48,7 +51,7 @@ def run_job(root, job):
 
 
 def code_version():
-    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py"))
+    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py", "ground.py"))
 
 
 def main():

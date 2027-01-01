@@ -26,6 +26,23 @@ ddev exec php bin/terrain.php --at 50.429 12.954
 
 The numeric arguments are the southwest corner in even UTM 33N kilometres. With `--at`, pass WGS84 latitude followed by longitude. Coverage depends on all three source archives being available for the block. DDEV reuses downloads from `cache/geosn`. Add `--refresh` at the end to fetch fresh copies. The two example blocks used about 415 MiB of ZIP downloads and 24 MiB for one set of prepared tiles.
 
+## Native terrain for the game
+
+Try [Oberwiesenthal](https://snow-globe.ddev.site/Terrain?layer=ground&tile=355456_5587072) or [Munich](https://snow-globe.ddev.site/Terrain?layer=ground&tile=245248_5336960). Round the map selection in EPSG:25833 to a multiple of 128 m on each axis. This lookup uses the 202 and Retry-After protocol below. The worker chooses GeoSN or [Bavarian DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) at the lookup point. It transforms only that point and centres a 512 m patch on the nearest native 256 m grid intersection. There is no reprojection, interpolation or rounding of elevations.
+
+Original Bavaria GeoTIFFs live under `bayern` in the source cache. The worker reuses GeoSN DGM1 ZIPs. Prepared patches live in `data/terrain/ground`. `TERRAIN_MAX_PATCHES` limits new public windows (default 512). Remove cached windows to rebuild after a source refresh.
+
+The `ground` response is 1,052,820 bytes. Numbers are little endian.
+
+| Offset | Data |
+| --- | --- |
+| 0 | Four ASCII bytes `SGH1` |
+| 4 | Three Int32 values for native EPSG (25833 Saxony or 25832 Bavaria), west and south in metres |
+| 16 | 16 Float32 min/max pairs for a 4 × 4 grid of 256 m tiles. The inner 2 × 2 are the patch. The outer ring provides neighbour ranges for seam alignment. Bounds exclude missing samples, with two −9999 values for an empty tile |
+| 144 | 513 × 513 original Float32 cell centres, DHHN2016 metres, −9999 for no data. First sample at (west + 0.5, south + 0.5). Both arrays run west to east, then south to north |
+
+Use `layer=ground-image` with the same key for the optional 1024² DOP20 JPEG in the patch's native CRS. The bounds span the outer sample centres. Keep the provider credits below with derived views.
+
 ## HTTP contract for version 1
 
 The phone can request [a map photo](https://snow-globe.ddev.site/Terrain?tile=352000_5584000&layer=photo&size=4000) without importing a 3D block. Use `layer=photo` and `size` in metres (100, 250, 500, 1000, 2000 or 4000). Both southwest coordinates must align to that grid. Farah returns a 512 × 512 JPEG and caches it under `cache/photos/v2`. The aerial layer supports Saxony and Bavaria. The GDAL terrain importer and 3D catalogue still cover Saxony only.
