@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <assets xmlns="http://schema.slothsoft.net/farah/module" version="1.1">
     <resource name="sitemap" type="application/xml" />
-    <resource name="index" type="application/xhtml+xml" />
-    <resource name="viewer" type="application/javascript" />
-    <resource name="style" type="text/css" />
+    <resource-directory name="css" type="text/css" />
+    <resource-directory name="js" type="application/javascript" />
+    <resource-directory name="xsl" type="application/xslt+xml" />
+
+    <fragment name="index">
+        <use-template ref="/xsl/index" />
+        <link-stylesheet ref="/css/style" />
+        <link-script ref="/js/viewer" />
+    </fragment>
+
+    <!-- Preserve the original Farah asset URLs. -->
+    <resource name="viewer" path="js/viewer.js" type="application/javascript" />
+    <resource name="style" path="css/style.css" type="text/css" />
+
     <fragment name="api">
         <custom-asset name="terrain" executable-builder="Slothsoft\Server\SnowGlobe\Assets\TerrainBuilder" parameter-filter="Slothsoft\Server\SnowGlobe\Assets\TerrainParameterFilter" />
     </fragment>

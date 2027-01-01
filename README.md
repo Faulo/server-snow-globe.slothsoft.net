@@ -15,6 +15,8 @@ ddev exec -s gdal python3 -B -m unittest discover -s tests
 
 Open the [terrain explorer](https://snow-globe.ddev.site/), enter `354500_5588250` for Fichtelberg or `355250_5587000` for Oberwiesenthal and select **Load tile**. The Unity Editor preview uses the same service. The first request can take several minutes. Inspect progress with `ddev logs -s gdal`.
 
+The explorer's `index` fragment in [the manifest](assets/manifest.xml) renders [the page template](assets/xsl/index.xsl) and links [the stylesheet](assets/css/style.css) and [the deferred viewer script](assets/js/viewer.js). Farah serves them as module assets at `/css/style` and `/js/viewer` within `farah://slothsoft@snow-globe.slothsoft.net`. The [sitemap](assets/sitemap.xml) only routes `/` and `/Terrain`.
+
 The CLI can also prepare an area and wait for the worker.
 
 ```sh

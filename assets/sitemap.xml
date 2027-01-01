@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<domain xmlns="http://schema.slothsoft.net/farah/sitemap" version="1.1" name="snow-globe.slothsoft.net" title="SnowGlobe" vendor="slothsoft" module="snow-globe.slothsoft.net" ref="index" status-active="" status-public="">
-    <file name="viewer.js" ref="viewer" status-active="" />
-    <file name="style.css" ref="style" status-active="" />
+<domain xmlns="http://schema.slothsoft.net/farah/sitemap" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://schema.slothsoft.net/farah/sitemap https://schema.slothsoft.net/farah/sitemap/2.0.xsd"
+        version="2.0" name="snow-globe.slothsoft.net" title="SnowGlobe" vendor="slothsoft" module="snow-globe.slothsoft.net" ref="index" status-active="" status-public="">
     <file name="Terrain" ref="api/terrain" status-active="" />
 </domain>

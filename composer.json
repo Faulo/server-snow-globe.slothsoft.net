@@ -4,7 +4,7 @@
     "license": "MIT",
     "autoload": {
         "psr-4": {
-            "Slothsoft\\Server\\SnowGlobe\\": "src/"
+            "Slothsoft\\Server\\SnowGlobe\\": "src"
         },
         "files": [
             "src/bootstrap.php"
@@ -13,22 +13,41 @@
     "authors": [
         {
             "name": "Daniel Schulz",
-            "email": "faulolio@gmail.com"
+            "email": "info.slothsoft@gmail.com"
         }
     ],
     "require": {
         "ext-dom": "*",
         "ext-gd": "*",
-        "slothsoft/farah": "^2",
-        "symfony/filesystem": "^7.4"
+        "slothsoft/farah": "*",
+        "symfony/filesystem": "^7.4.28",
+        "slothsoft/core": "*"
     },
     "require-dev": {
-        "phpunit/phpunit": "^10 || ^11 || ^12 || ^13",
-        "slothsoft/farah-testing": "^2"
+        "phpstan/phpstan": "^2.4.1",
+        "phpunit/phpunit": "^10.5.67 || ^11.5.58 || ^12.5.52 || ^13.5.7",
+        "slothsoft/farah-testing": "*"
     },
     "scripts": {
         "farah-asset": "@php vendor/bin/farah-asset",
         "farah-page": "@php vendor/bin/farah-page",
         "terrain": "@php bin/terrain.php"
+    },
+    "homepage": "https://snow-globe.slothsoft.net",
+    "keywords": [
+        "docs",
+        "farah-module",
+        "farah-server",
+        "slothsoft"
+    ],
+    "config": {
+        "platform": {
+            "php": "8.5"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Slothsoft\\Server\\SnowGlobe\\": "tests"
+        }
     }
 }
