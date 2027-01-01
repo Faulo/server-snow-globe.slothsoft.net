@@ -43,6 +43,30 @@ final class TerrainQueue {
         return $this->submit("ground-$tile", ['ground' => [$east, $north]], $file, 'ground/*.bin', 'TERRAIN_MAX_PATCHES', 512);
     }
 
+    /** Only allow the eight neighbours of each ring around a published patch. */
+    public function horizon(string $tile, string $size, string $offset): array {
+        if (! preg_match('/^\d{1,9}_\d{1,9}$/D', $tile) || ! in_array($size, ['512', '1536'], true)
+            || ! preg_match('/^(-1|0|1)_(-1|0|1)$/D', $offset, $match) || $offset === '0_0') {
+            throw new InvalidArgumentException('Invalid horizon tile.');
+        }
+        $anchor = "$this->root/ground/$tile.bin";
+        if (! is_file($anchor)) {
+            return [404, null];
+        }
+        $patch = unpack('a4magic/Vepsg/Vwest/Vsouth', file_get_contents($anchor, false, null, 0, 16));
+        if ($patch['magic'] !== 'SGH1') {
+            throw new InvalidArgumentException('Invalid ground header.');
+        }
+        $span = (int) $size;
+        $west = $patch['west'] + 256 - intdiv($span, 2) + $span * (int) $match[1];
+        $south = $patch['south'] + 256 - intdiv($span, 2) + $span * (int) $match[2];
+        $window = [$patch['epsg'], $west, $south, $span];
+        $key = implode('_', $window);
+        $file = "$this->root/horizon/$key.bin";
+        $status = is_file($file) ? 200 : $this->submit("horizon-$key", ['horizon' => $window], $file, 'horizon/*.bin', 'TERRAIN_MAX_HORIZON', 4096);
+        return [$status, $file];
+    }
+
     private function submit(string $key, array $request, string $output, string $pattern, string $setting, int $defaultLimit): int {
         $this->fs->mkdir($this->queue);
         $lock = fopen("$this->queue/submit.lock", 'c');

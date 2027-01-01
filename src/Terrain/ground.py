@@ -62,12 +62,9 @@ def read_block(source, epsg, west, south):
     return raster(f"/vsizip/{path}/{member}", epsg, west, south, 2000)
 
 
-def window(source, epsg, x, y):
-    # Rows run south to north. One extra tile on every side supplies the bounds
-    # needed to choose matching edge and corner heights before neighbours load.
+def samples(source, epsg, west, south, side):
+    # Rows run south to north.
     size = 2000 if epsg == SAXONY else 1000
-    west, south = x - 2 * SIZE, y - 2 * SIZE
-    side = SIZE * 4 + 1
     grid = np.full((side, side), NODATA, dtype="<f4")
 
     def copy_block(origin):
@@ -89,6 +86,36 @@ def window(source, epsg, x, y):
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(copy_block, origins))
     return grid
+
+
+def window(source, epsg, x, y):
+    # One extra tile on every side supplies the bounds for matching neighbours.
+    return samples(source, epsg, x - 2 * SIZE, y - 2 * SIZE, SIZE * 4 + 1)
+
+
+def horizon(root, epsg, west, south, size):
+    if epsg not in (SAXONY, BAVARIA) or size not in (512, 1536):
+        raise ValueError("Invalid horizon tile.")
+    source = Path(os.environ.get("TERRAIN_SOURCES", root / "sources")).resolve()
+    grid = samples(source, epsg, west, south, size + 1)
+    if not np.isfinite(grid).all():
+        raise ValueError("Invalid DGM1 elevation.")
+    if not np.any(grid != NODATA):
+        raise HTTPError("", 404, "No horizon coverage", {}, None)
+    # Display LOD only. Select original cell centres without filtering or rounding.
+    # Edge profiles let the finer inner ring dictate every shared vertex.
+    step = size // 128
+    edge = 1 if size == 512 else 4
+    path = root / "horizon" / f"{epsg}_{west}_{south}_{size}.bin"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".part")
+    with temp.open("wb") as stream:
+        stream.write(struct.pack("<4s4i", b"SGL1", epsg, west, south, size))
+        stream.write(grid[::step, ::step].tobytes())
+        for line in (grid[:, 0], grid[:, -1], grid[0], grid[-1]):
+            stream.write(line[::edge].tobytes())
+    temp.replace(path)
+    return {"block": path.stem, "revision": "SGL1", "tiles": 1}
 
 
 def encode(grid, epsg, x, y):

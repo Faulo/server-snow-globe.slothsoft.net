@@ -23,21 +23,25 @@ final class PhotoStore {
 
     /** Align the orthophoto to the first and last sample centres in the native CRS. */
     public function ground(SplFileInfo $file): SplFileInfo {
-        $header = file_get_contents((string) $file, false, null, 0, 16);
+        $header = file_get_contents((string) $file, false, null, 0, 20);
         $info = unpack('a4magic/Vepsg/Vwest/Vsouth', $header);
         $epsg = $info['epsg'];
-        if ($info['magic'] !== 'SGH1' || ! in_array($epsg, [25832, 25833], true)) {
+        $horizon = $info['magic'] === 'SGL1';
+        $size = $horizon ? unpack('V', $header, 16)[1] : 512;
+        $pixels = $horizon ? 512 : 1024;
+        if ((! $horizon && $info['magic'] !== 'SGH1') || ! in_array($epsg, [25832, 25833], true) || ! in_array($size, [512, 1536], true)) {
             throw new InvalidArgumentException('Invalid ground header.');
         }
         $west = $info['west'] + 0.5;
         $south = $info['south'] + 0.5;
-        $path = "$this->root/ground/$epsg/{$west}_$south.jpg";
+        $folder = $horizon ? "horizon/$size" : 'ground';
+        $path = "$this->root/$folder/$epsg/{$west}_$south.jpg";
         if (! is_file($path)) {
             [$endpoint, $layer] = self::SOURCES[$epsg === 25833 ? 0 : 1];
-            $bounds = implode(',', [$west, $south, $west + 512, $south + 512]);
+            $bounds = implode(',', [$west, $south, $west + $size, $south + $size]);
             $url = "$endpoint?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=$layer&STYLES=&CRS=EPSG:$epsg"
-                . "&FORMAT=image/png&TRANSPARENT=TRUE&WIDTH=1024&HEIGHT=1024&BBOX=$bounds";
-            $photo = $this->load($url, 1024);
+                . "&FORMAT=image/png&TRANSPARENT=TRUE&WIDTH=$pixels&HEIGHT=$pixels&BBOX=$bounds";
+            $photo = $this->load($url, $pixels);
             $this->save($photo, $path);
         }
         return new SplFileInfo($path);

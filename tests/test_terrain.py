@@ -22,6 +22,24 @@ import worker
 
 
 class TerrainTest(unittest.TestCase):
+    def test_horizon_preserves_selected_samples_and_inner_seam(self):
+        for size, stride, edge in ((512, 4, 1), (1536, 12, 4)):
+            grid = np.arange((size + 1)**2, dtype="<f4").reshape(size + 1, size + 1) / 1234
+            with tempfile.TemporaryDirectory() as folder, patch.object(ground, "samples", return_value=grid):
+                root = Path(folder)
+                result = ground.horizon(root, 25832, 691968, 5334272, size)
+                data = (root / "horizon" / (result["block"] + ".bin")).read_bytes()
+                self.assertEqual((b"SGL1", 25832, 691968, 5334272, size), struct.unpack_from("<4s4i", data))
+                self.assertEqual(grid[::stride, ::stride].tobytes(), data[20:20 + 129**2 * 4])
+                profiles = np.frombuffer(data, "<f4", offset=20 + 129**2 * 4).reshape(4, -1)
+                np.testing.assert_array_equal(profiles, [grid[::edge, 0], grid[::edge, -1],
+                                                         grid[0, ::edge], grid[-1, ::edge]])
+                with patch.object(ground, "samples", return_value=np.full_like(grid, ground.NODATA)):
+                    with self.assertRaises(HTTPError) as error:
+                        ground.horizon(root, 25832, 0, 0, size)
+                    self.assertEqual(404, error.exception.code)
+                    error.exception.close()
+
     def test_native_windows_keep_sample_bits_and_shared_edges(self):
         def block(source, epsg, e, n):
             ds = gdal.GetDriverByName("MEM").Create("", 1000, 1000, 1, gdal.GDT_Float32)

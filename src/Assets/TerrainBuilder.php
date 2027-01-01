@@ -31,6 +31,17 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
         $layer = $typedArgs->get('layer', '');
         $revision = $typedArgs->get('revision', '');
         try {
+            if (in_array($layer, ['horizon', 'horizon-image'], true) && $revision === '') {
+                [$status, $path] = (new TerrainQueue($root))->horizon($tile, $typedArgs->get('size', ''), $typedArgs->get('offset', ''));
+                if ($status !== 200) {
+                    $this->unavailable($status);
+                }
+                $file = new SplFileInfo($path);
+                if ($layer === 'horizon-image') {
+                    $file = (new PhotoStore(ServerEnvironment::getCacheDirectory() . '/photos'))->ground($file);
+                }
+                return new ExecutableStrategies(new FileInfoResultBuilder($file));
+            }
             if (in_array($layer, ['ground', 'ground-image'], true) && $revision === '') {
                 $status = (new TerrainQueue($root))->ground($tile);
                 if ($status !== 200) {

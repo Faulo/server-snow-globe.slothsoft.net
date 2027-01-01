@@ -43,6 +43,12 @@ The `ground` response is 1,052,820 bytes. Numbers are little endian.
 
 Use `layer=ground-image` with the same key for the optional 1024² DOP20 JPEG in the patch's native CRS. The bounds span the outer sample centres. Keep the provider credits below with derived views.
 
+## Horizon tiles
+
+After fetching a ground patch, request [a neighbouring display tile](https://snow-globe.ddev.site/Terrain?layer=horizon&tile=245248_5336960&size=512&offset=1_0) with the same lookup key. Each ring contains eight tiles. Use `size=512` or `size=1536` metres and `offset=x_z` with each axis −1, 0 or 1, excluding the centre. The server derives native coordinates from the published anchor and shares results by native footprint. The 202 polling protocol still applies. The default `TERRAIN_MAX_HORIZON` limit is 4096 tiles.
+
+The little-endian SGL1 display stream begins with four ASCII bytes `SGL1` and four Int32 values for native EPSG, west, south and size. The following 129 × 129 Float32 values are original samples at strides of 4 or 12 metres, ordered like SGH1. Four profiles follow in west, east, south, north order at the inner ring's spacing of 1 or 4 metres, including both endpoints. These profiles let the viewer join unequal grids. Use `layer=horizon-image` with the same parameters for a 512 × 512 JPEG. Keep SGH1 for the central physics surface.
+
 ## HTTP contract for version 1
 
 The phone can request [a map photo](https://snow-globe.ddev.site/Terrain?tile=352000_5584000&layer=photo&size=4000) without importing a 3D block. Use `layer=photo` and `size` in metres (100, 250, 500, 1000, 2000 or 4000). Both southwest coordinates must align to that grid. Farah returns a 512 × 512 JPEG and caches it under `cache/photos/v2`. The aerial layer supports Saxony and Bavaria. The GDAL terrain importer and 3D catalogue still cover Saxony only.

@@ -19,6 +19,8 @@ def process(root, job):
     request = json.loads(job.read_text())
     if "ground" in request:
         return ground.prepare(root, *request["ground"])
+    if "horizon" in request:
+        return ground.horizon(root, *request["horizon"])
     tile = None
     if "at" in request:
         x, y = project(*request["at"])

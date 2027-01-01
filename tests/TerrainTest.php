@@ -15,6 +15,45 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class TerrainTest extends TestCase {
 
+    public function testHorizonNeedsAnAnchorAndServesNativeNeighbour(): void {
+        $fs = new Filesystem();
+        $original = ServerEnvironment::getDataDirectory();
+        $root = sys_get_temp_dir() . '/horizon-' . bin2hex(random_bytes(6));
+        $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
+        $get = static fn(string $offset, string $size) => (new LookupPageStrategy())->process($request->withQueryParams([
+            'tile' => '245248_5336960',
+            'layer' => 'horizon',
+            'size' => $size,
+            'offset' => $offset
+        ]));
+        try {
+            $fs->mkdir($root);
+            ServerEnvironment::setDataDirectory($root);
+            self::assertSame(404, $get('1_0', '512')->getStatusCode());
+            $fs->dumpFile("$root/terrain/ground/245248_5336960.bin", pack('a4VVV', 'SGH1', 25832, 691456, 5334272));
+            self::assertSame(400, $get('0_0', '512')->getStatusCode());
+            self::assertSame(400, $get('1_0', '9999')->getStatusCode());
+            self::assertSame(400, $get('../1_1', '512')->getStatusCode());
+            self::assertSame(202, $get('-1_1', '1536')->getStatusCode());
+            $job = "$root/terrain/queue/horizon-25832_689408_5335296_1536.job";
+            self::assertSame(['horizon' => [25832, 689408, 5335296, 1536]], json_decode(file_get_contents($job), true));
+            $file = "$root/terrain/horizon/25832_689408_5335296_1536.bin";
+            $bytes = pack('a4VVVV', 'SGL1', 25832, 689408, 5335296, 1536);
+            $fs->dumpFile($file, $bytes);
+            self::assertSame($bytes, (string) $get('-1_1', '1536')->getBody());
+            $photos = new PhotoStore($root, static function (string $url): string {
+                self::assertStringContainsString('BBOX=689408.5,5335296.5,690944.5,5336832.5', $url);
+                ob_start();
+                imagepng(imagecreatetruecolor(512, 512));
+                return ob_get_clean();
+            });
+            self::assertSame(512, getimagesize((string) $photos->ground(new \SplFileInfo($file)))[0]);
+        } finally {
+            ServerEnvironment::setDataDirectory($original);
+            $fs->remove($root);
+        }
+    }
+
     public function testGroundLookupQueuesOnceAndServesNativeSamples(): void {
         $fs = new Filesystem();
         $original = ServerEnvironment::getDataDirectory();
