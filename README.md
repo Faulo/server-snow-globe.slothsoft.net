@@ -2,6 +2,42 @@
 
 Farah serves terrain through `farah://slothsoft@snow-globe.slothsoft.net/api/terrain`. On a cache miss it queues the surrounding 2 km square for a Python worker in the OSGeo GDAL container. The worker downloads [GeoSN batch products](https://www.geodaten.sachsen.de/batch-download-4719.html) for Saxony and publishes the prepared tiles on the shared filesystem. The PHP image needs no GDAL installation. No database or network port is needed for the worker.
 
+## Public screenshot reports
+
+Reports are public, including map coordinates, everything visible in the screenshot and the attached Unity diagnostics. Messages and stack traces can contain paths and URLs. Keep secrets and personal information out of logs. Treat client fields as unverified.
+
+| Route | Contract |
+| --- | --- |
+| `POST /ReportBug` | Multipart form with a JPEG file named `screenshot` and a JSON string named `metadata`. Success returns HTTP 204 with an empty body. |
+| [GET /ReportBug](https://snow-globe.ddev.site/ReportBug) | An empty request returns HTTP 204 and creates no report. |
+| [GET /Bugs](https://snow-globe.ddev.site/Bugs) | JSON array, newest first. Each record has `id`, UTC `createdAt`, absolute `screenshotUrl`, pixel `width` and `height`, and `metadata`. |
+| `GET /BugScreenshot?id=<id>` | The report's JPEG. IDs are 32 lowercase hexadecimal characters. Unknown IDs return 404. |
+
+Farah assets are `api/report-bug`, `api/bugs` and `api/bug-screenshot`. The index generates links with `Kernel::createPublicAssetUrl` using the sitemap's public origin. The checked-in sitemap names the production domain. When testing local records, open the asset path and query on the DDEV host or use the local `/BugScreenshot?id=<id>` route.
+
+```sh
+curl -F 'metadata={"version":"0.1.0","branch":"develop","build":30,"mode":"Following"}' \
+  -F 'screenshot=@screen.jpg;type=image/jpeg' https://snow-globe.ddev.site/ReportBug
+```
+
+The [Farah schema asset](https://snow-globe.ddev.site/slothsoft@snow-globe.slothsoft.net/bug-metadata-schema) defines the accepted fields. Opis JSON Schema validates the entire metadata object. Unknown properties or invalid values reject the whole report with HTTP 400 before anything is stored. Required fields are `version`, `branch` (main or develop) and `build` (nonnegative integer, zero for local runs).
+
+Multipart sends the JPEG as binary. A single JSON field preserves the types of numbers and booleans. When adding metadata, deploy the updated schema before shipping the client that sends the new fields.
+
+Map east and north are EPSG:25833 metres. Speed and velocity components use m/s, spin uses rad/s, and the camera span and elevation use metres. While waiting for ground, the displayed speed and spin are zero. The velocity components and saved spin describe the motion to resume. The anchor, next tile, terrain state and counts distinguish streaming delays from missing coverage.
+
+The optional `metadata.logs` array appears directly in the public index, oldest retained entry first. Each entry contains an ISO 8601 `timestamp`, a `type` of `warning`, `error` or `exception`, a `message` and an optional `stackTrace`. The Unity client keeps the latest 512 KiB. Reports from clients without logs remain valid.
+
+The server accepts up to 1 MiB for the logs array, measured as compact UTF-8 JSON with unescaped Unicode and slashes. The complete metadata field has another 4 KiB of headroom. Invalid or oversized reports return HTTP 400. The JPEG limit is 4 MiB and 10 megapixels. GD decodes and re-encodes each image. The server chooses file names and publishes the JSON record last. Storage failures return HTTP 503. Retention and disk quotas belong to operations. To retire a report, remove its `data/bugs/<id>.json` first and its matching `.jpg` second.
+
+Set `slothsoft.snow-globe.bugs.directory` in [assets/config.yaml](assets/config.yaml) to a subdirectory of the Farah data directory. It defaults to `bugs`. Farah injects this setting into all three report builders. A change points the endpoints at the new directory. Existing files stay in the old directory until moved.
+
+Before enabling reports on the existing production volume, provision the configured directory once as root in the frontend container. The example uses the default. DDEV creates it on first upload.
+
+```sh
+install -d -o www-data -g www-data -m 0755 /var/www/data/bugs
+```
+
 ## Local development
 
 Run these commands from the server checkout. Use `ddev restart` if DDEV was already running when the Compose file changed.

@@ -1,0 +1,53 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SnowGlobe screenshot metadata",
+    "type": "object",
+    "required": ["version", "branch", "build"],
+    "additionalProperties": false,
+    "$defs": {
+        "text": { "type": "string", "maxLength": 128 },
+        "count": { "type": "integer", "minimum": 0 },
+        "number": { "type": "number", "minimum": -1e308, "maximum": 1e308 },
+        "log": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["timestamp", "type", "message"],
+            "properties": {
+                "timestamp": { "type": "string", "format": "date-time" },
+                "type": { "enum": ["warning", "error", "exception"] },
+                "message": { "type": "string" },
+                "stackTrace": { "type": "string" }
+            }
+        }
+    },
+    "properties": {
+        "version": { "$ref": "#/$defs/text", "pattern": "\\S" },
+        "branch": { "enum": ["main", "develop"] },
+        "build": { "$ref": "#/$defs/count" },
+        "unity": { "$ref": "#/$defs/text" },
+        "platform": { "$ref": "#/$defs/text" },
+        "language": { "$ref": "#/$defs/text" },
+        "mode": { "$ref": "#/$defs/text" },
+        "mapEast": { "$ref": "#/$defs/number" },
+        "mapNorth": { "$ref": "#/$defs/number" },
+        "mapSpan": { "$ref": "#/$defs/number" },
+        "elevation": { "$ref": "#/$defs/number" },
+        "speed": { "$ref": "#/$defs/number" },
+        "spin": { "$ref": "#/$defs/number" },
+        "fps": { "$ref": "#/$defs/number" },
+        "downloadedMB": { "$ref": "#/$defs/number" },
+        "anchor": { "$ref": "#/$defs/text" },
+        "surface": { "$ref": "#/$defs/text" },
+        "terrainState": { "$ref": "#/$defs/text" },
+        "tile": { "$ref": "#/$defs/text" },
+        "waiting": { "type": "boolean" },
+        "velocityX": { "$ref": "#/$defs/number" },
+        "velocityY": { "$ref": "#/$defs/number" },
+        "velocityZ": { "$ref": "#/$defs/number" },
+        "savedSpin": { "$ref": "#/$defs/number" },
+        "loadedTiles": { "$ref": "#/$defs/count" },
+        "loadingTiles": { "$ref": "#/$defs/count" },
+        "missingTiles": { "$ref": "#/$defs/count" },
+        "logs": { "type": "array", "items": { "$ref": "#/$defs/log" } }
+    }
+}

@@ -21,6 +21,7 @@
         "ext-gd": "*",
         "slothsoft/farah": "*",
         "slothsoft/core": "*",
+        "opis/json-schema": "^2.6.3",
         "symfony/filesystem": "^7.4.28"
     },
     "require-dev": {

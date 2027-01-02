@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <assets xmlns="http://schema.slothsoft.net/farah/module" version="1.1">
     <resource name="sitemap" type="application/xml" />
+    <resource name="bug-metadata-schema" path="bug-metadata.schema.json" type="application/json" />
     <resource-directory name="css" type="text/css" />
     <resource-directory name="js" type="application/javascript" />
     <resource-directory name="xsl" type="application/xslt+xml" />
@@ -16,6 +17,9 @@
     <resource name="style" path="css/style.css" type="text/css" />
 
     <fragment name="api">
+        <custom-asset name="report-bug" executable-builder="Slothsoft\Server\SnowGlobe\Assets\ReportBugBuilder" />
+        <custom-asset name="bugs" executable-builder="Slothsoft\Server\SnowGlobe\Assets\BugsBuilder" />
+        <custom-asset name="bug-screenshot" executable-builder="Slothsoft\Server\SnowGlobe\Assets\BugScreenshotBuilder" parameter-filter="Slothsoft\Server\SnowGlobe\Assets\BugParameterFilter" />
         <custom-asset name="terrain" executable-builder="Slothsoft\Server\SnowGlobe\Assets\TerrainBuilder" parameter-filter="Slothsoft\Server\SnowGlobe\Assets\TerrainParameterFilter" />
     </fragment>
 </assets>
