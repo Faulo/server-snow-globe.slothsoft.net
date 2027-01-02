@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6117cb72384b17937ffce4af8f8ca5e2",
+    "content-hash": "5aba348cd961ee3b07d2f06811738441",
     "packages": [
         {
             "name": "guzzlehttp/psr7",
@@ -1043,25 +1043,26 @@
         },
         {
             "name": "symfony/filesystem",
-            "version": "v7.4.28",
+            "version": "v8.2.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/filesystem.git",
-                "reference": "511b276e8536884a669d7b227214cb25a823c073"
+                "reference": "e07f57c3bb3ac9251ac60ac18fbb6bc92c139411"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/filesystem/zipball/511b276e8536884a669d7b227214cb25a823c073",
-                "reference": "511b276e8536884a669d7b227214cb25a823c073",
+                "url": "https://api.github.com/repos/symfony/filesystem/zipball/e07f57c3bb3ac9251ac60ac18fbb6bc92c139411",
+                "reference": "e07f57c3bb3ac9251ac60ac18fbb6bc92c139411",
                 "shasum": ""
             },
             "require": {
-                "php": ">=8.2",
+                "php": ">=8.4.1",
+                "symfony/deprecation-contracts": "^2.5|^3",
                 "symfony/polyfill-ctype": "~1.8",
                 "symfony/polyfill-mbstring": "~1.8"
             },
             "require-dev": {
-                "symfony/process": "^6.4|^7.0|^8.0"
+                "symfony/process": "^7.4|^8.0"
             },
             "type": "library",
             "autoload": {
@@ -1089,7 +1090,7 @@
             "description": "Provides basic utilities for the filesystem",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/filesystem/tree/v7.4.28"
+                "source": "https://github.com/symfony/filesystem/tree/v8.2.3"
             },
             "funding": [
                 {
@@ -1109,8 +1110,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-29T04:12:43+00:00",
-            "published-time": "2026-12-30T10:59:27+00:00"
+            "time": "2026-12-29T09:13:00+00:00",
+            "published-time": "2026-12-30T11:12:28+00:00"
         },
         {
             "name": "symfony/polyfill-ctype",
