@@ -11,17 +11,14 @@ use Slothsoft\FarahTesting\Module\AbstractTestCase;
 final class IndexTest extends AbstractTestCase {
     
     public function testIndex() {
-        $_SERVER['REQUEST_URI'] = '/';
-        
+        $request = MessageFactory::createServerRequest();
+        $request = $request->withUri($request->getUri()->withPath('/'));
         $requestStrategy = new LookupPageStrategy();
-        
-        $request = MessageFactory::createServerRequest($_SERVER, $_REQUEST, $_FILES);
-        
         $response = $requestStrategy->process($request);
         
-        $data = (string) $response->getBody();
+        $this->assertSame(200, $response->getStatusCode());
         
         $doc = new DOMDocument();
-        $this->assertTrue($doc->loadXML($data));
+        $this->assertTrue($doc->loadXML((string) $response->getBody()));
     }
 }

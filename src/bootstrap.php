@@ -6,8 +6,6 @@ namespace Slothsoft\Server\SnowGlobe;
 use Slothsoft\Core\DBMS\Authority;
 use Slothsoft\Core\DBMS\Client;
 use Slothsoft\Core\ServerEnvironment;
-use Slothsoft\Farah\Dictionary;
-use Slothsoft\Farah\Kernel;
 use Slothsoft\Farah\Module\Module;
 $root = dirname(__DIR__);
 

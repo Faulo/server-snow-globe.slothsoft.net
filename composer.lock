@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "861281162caf3dfdda144976d4078fbf",
+    "content-hash": "f1b4911b6632bb77fb6d14751c6a75e5",
     "packages": [
         {
             "name": "guzzlehttp/psr7",
@@ -553,16 +553,16 @@
         },
         {
             "name": "slothsoft/core",
-            "version": "1.17.5",
+            "version": "1.18.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Faulo/slothsoft-core.git",
-                "reference": "1d593737c39e11c8cecbff14734c52cd17119397"
+                "reference": "bd7f779149ecebe13a4b22503ef834cc7d084c1a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Faulo/slothsoft-core/zipball/1d593737c39e11c8cecbff14734c52cd17119397",
-                "reference": "1d593737c39e11c8cecbff14734c52cd17119397",
+                "url": "https://api.github.com/repos/Faulo/slothsoft-core/zipball/bd7f779149ecebe13a4b22503ef834cc7d084c1a",
+                "reference": "bd7f779149ecebe13a4b22503ef834cc7d084c1a",
                 "shasum": ""
             },
             "require": {
@@ -588,7 +588,7 @@
                 "ext-gd": "*",
                 "ext-imagick": "*",
                 "ext-mysqli": "*",
-                "phpstan/phpstan": "^2.3.7",
+                "phpstan/phpstan": "^2.4.1",
                 "phpunit/phpunit": "^10.5.67 || ^11.5.58 || ^12.5.52 || ^13.5.7"
             },
             "suggest": {
@@ -604,7 +604,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "1.17.x-dev"
+                    "dev-main": "1.18.x-dev"
                 }
             },
             "autoload": {
@@ -633,23 +633,23 @@
             ],
             "support": {
                 "issues": "https://github.com/Faulo/slothsoft-core/issues",
-                "source": "https://github.com/Faulo/slothsoft-core/tree/1.17.5"
+                "source": "https://github.com/Faulo/slothsoft-core/tree/1.18.0"
             },
-            "time": "2026-12-31T13:08:15+00:00",
-            "published-time": "2026-12-31T13:15:08+00:00"
+            "time": "2027-01-01T16:43:43+00:00",
+            "published-time": "2027-01-01T18:35:25+00:00"
         },
         {
             "name": "slothsoft/farah",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Faulo/slothsoft-farah.git",
-                "reference": "f5e28d2bc51a0ce60fc1f73a37616b8cb9b61f26"
+                "reference": "125de8c2770ba8133611f9b8512cb8bdf2ec785d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Faulo/slothsoft-farah/zipball/f5e28d2bc51a0ce60fc1f73a37616b8cb9b61f26",
-                "reference": "f5e28d2bc51a0ce60fc1f73a37616b8cb9b61f26",
+                "url": "https://api.github.com/repos/Faulo/slothsoft-farah/zipball/125de8c2770ba8133611f9b8512cb8bdf2ec785d",
+                "reference": "125de8c2770ba8133611f9b8512cb8bdf2ec785d",
                 "shasum": ""
             },
             "require": {
@@ -664,7 +664,7 @@
                 "php-ds/php-ds": "^2.0.1",
                 "psr/http-message": "^1.1 || ^2",
                 "slothsoft/blob": "^1.1.11",
-                "slothsoft/core": "^1.17.4",
+                "slothsoft/core": "^1.18.0",
                 "symfony/yaml": "^7.4.27 || ^8"
             },
             "conflict": {
@@ -674,7 +674,7 @@
                 "ext-mysqli": "*",
                 "phpstan/phpstan": "^2.4.1",
                 "phpunit/phpunit": "^10.5.67 || ^11.5.58 || ^12.5.52 || ^13.5.7",
-                "slothsoft/farah-testing": "^2.0@dev",
+                "slothsoft/farah-testing": "@dev",
                 "symfony/polyfill-php83": "^1.44.1"
             },
             "suggest": {
@@ -687,7 +687,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.1.x-dev"
+                    "dev-main": "2.2.x-dev"
                 }
             },
             "autoload": {
@@ -717,10 +717,10 @@
             ],
             "support": {
                 "issues": "https://github.com/Faulo/slothsoft-farah/issues",
-                "source": "https://github.com/Faulo/slothsoft-farah/tree/2.1.0"
+                "source": "https://github.com/Faulo/slothsoft-farah/tree/2.2.0"
             },
-            "time": "2026-12-31T01:54:09+00:00",
-            "published-time": "2026-12-31T12:33:25+00:00"
+            "time": "2027-01-02T12:13:54+00:00",
+            "published-time": "2027-01-02T13:01:50+00:00"
         },
         {
             "name": "slothsoft/w3c",
@@ -2781,16 +2781,16 @@
         },
         {
             "name": "sebastian/exporter",
-            "version": "8.2.1",
+            "version": "8.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/exporter.git",
-                "reference": "24a3b69bba4a12ab615fca9d34680c5598d9ab7a"
+                "reference": "cc63260c79808223cd6400283e066b62f1d2cd0b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/exporter/zipball/24a3b69bba4a12ab615fca9d34680c5598d9ab7a",
-                "reference": "24a3b69bba4a12ab615fca9d34680c5598d9ab7a",
+                "url": "https://api.github.com/repos/sebastianbergmann/exporter/zipball/cc63260c79808223cd6400283e066b62f1d2cd0b",
+                "reference": "cc63260c79808223cd6400283e066b62f1d2cd0b",
                 "shasum": ""
             },
             "require": {
@@ -2799,12 +2799,12 @@
                 "sebastian/recursion-context": "^8.0.1"
             },
             "require-dev": {
-                "phpunit/phpunit": "^13.3"
+                "phpunit/phpunit": "^13.5.7"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "8.2-dev"
+                    "dev-main": "8.3-dev"
                 }
             },
             "autoload": {
@@ -2847,7 +2847,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/exporter/issues",
                 "security": "https://github.com/sebastianbergmann/exporter/security/policy",
-                "source": "https://github.com/sebastianbergmann/exporter/tree/8.2.1"
+                "source": "https://github.com/sebastianbergmann/exporter/tree/8.3.0"
             },
             "funding": [
                 {
@@ -2861,14 +2861,10 @@
                 {
                     "url": "https://thanks.dev/u/gh/sebastianbergmann",
                     "type": "thanks_dev"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/sebastian/exporter",
-                    "type": "tidelift"
                 }
             ],
-            "time": "2026-08-07T07:22:06+00:00",
-            "published-time": "2026-08-07T07:23:47+00:00"
+            "time": "2027-01-02T11:27:35+00:00",
+            "published-time": "2027-01-02T11:28:02+00:00"
         },
         {
             "name": "sebastian/file-filter",
