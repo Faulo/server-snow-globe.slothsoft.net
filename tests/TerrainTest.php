@@ -15,6 +15,38 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class TerrainTest extends TestCase {
 
+    public function testStructuresResolveOneSharedNativeBlock(): void {
+        $fs = new Filesystem();
+        $original = ServerEnvironment::getDataDirectory();
+        $root = sys_get_temp_dir() . '/structures-' . bin2hex(random_bytes(6));
+        $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
+        $get = static fn(string $offset) => (new LookupPageStrategy())->process($request->withQueryParams([
+            'tile' => '245248_5336960',
+            'layer' => 'structures',
+            'offset' => $offset
+        ]));
+        try {
+            $fs->mkdir($root);
+            ServerEnvironment::setDataDirectory($root);
+            self::assertSame(404, $get('0_0')->getStatusCode());
+            $fs->dumpFile("$root/terrain/ground/245248_5336960.bin", pack('a4VVV', 'SGH1', 25832, 691456, 5334272));
+            self::assertSame(400, $get('../1_1')->getStatusCode());
+            self::assertSame(400, $get('-2_0')->getStatusCode());
+            self::assertSame(202, $get('0_0')->getStatusCode());
+            $job = "$root/terrain/queue/structures-25832_690000_5334000.job";
+            self::assertSame(['structures' => [25832, 690000, 5334000]], json_decode(file_get_contents($job), true));
+            $bytes = pack('a4VVV', 'SGB1', 25832, 690000, 5334000);
+            $fs->dumpFile("$root/terrain/structures/25832_690000_5334000.bin", $bytes);
+            $response = $get('0_0');
+            self::assertSame(200, $response->getStatusCode());
+            self::assertStringStartsWith('application/octet-stream', $response->getHeaderLine('Content-Type'));
+            self::assertSame($bytes, (string) $response->getBody());
+        } finally {
+            ServerEnvironment::setDataDirectory($original);
+            $fs->remove($root);
+        }
+    }
+
     public function testHorizonNeedsAnAnchorAndServesNativeNeighbour(): void {
         $fs = new Filesystem();
         $original = ServerEnvironment::getDataDirectory();

@@ -19,9 +19,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/Terrain'))
 import compiler
 import ground
 import worker
+import structures
 
 
 class TerrainTest(unittest.TestCase):
+    def test_buildings_preserve_rotation_parts_and_function_and_repair_zero_ground(self):
+        part = """<b:BuildingPart>
+            <b:GroundSurface><g:exterior><g:posList>100 200 0 106 208 0 102 211 0 96 203 0 100 200 0</g:posList></g:exterior></b:GroundSurface>
+            <b:RoofSurface><g:exterior><g:posList>100 200 937 106 208 942 102 211 937 100 200 937</g:posList></g:exterior></b:RoofSurface>
+        </b:BuildingPart>"""
+        document = f"""<CityModel xmlns:b="http://www.opengis.net/citygml/building/1.0" xmlns:g="http://www.opengis.net/gml">
+            <b:Building><b:function>31001_1000</b:function>{part}{part}</b:Building>
+            <b:Building><b:function>53001_1800</b:function>{part}</b:Building>
+        </CityModel>"""
+        with tempfile.TemporaryDirectory() as folder, patch.object(structures, "citygml", return_value=io.StringIO(document)), \
+                patch.object(ground, "read_block") as raster:
+            raster.return_value.ReadAsArray.return_value = np.array([[930]])
+            root = Path(folder)
+            structures.prepare(root, 25833, 0, 0)
+            data = (root / "structures/25833_0_0.bin").read_bytes()
+            self.assertEqual((b"SGB1", 25833, 0, 0), struct.unpack_from("<4siii", data))
+            self.assertEqual(16 + 32 * 2, len(data))
+            np.testing.assert_allclose(struct.unpack_from("<7fi", data, 16),
+                                       (101, 205.5, 930, 942, 10, 5, np.arctan2(8, 6), 1000))
+
     def test_horizon_preserves_selected_samples_and_inner_seam(self):
         for size, stride, edge in ((512, 4, 1), (1536, 12, 4)):
             grid = np.arange((size + 1)**2, dtype="<f4").reshape(size + 1, size + 1) / 1234

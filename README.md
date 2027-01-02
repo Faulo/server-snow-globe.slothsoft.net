@@ -64,6 +64,16 @@ The numeric arguments are the southwest corner in even UTM 33N kilometres. With 
 
 ## Native terrain for the game
 
+### Building boxes
+
+[Structures at Oberwiesenthal](https://snow-globe.ddev.site/Terrain?layer=structures&tile=355456_5587072&offset=0_0) use a published ground lookup. The signed offset counts 2 km CityGML blocks east and north from the block containing the patch centre. Only blocks intersecting the 4,608 m window are accepted. HTTP 202 queues preparation. Each provider uses its native grid. A header alone denotes an empty block.
+
+The SGB1 binary starts with ASCII SGB1 and three little-endian Int32 values (EPSG, west and south in metres). Each 32-byte box contains seven Float32 values (local east, local north, absolute bottom and top elevations, width, depth in metres and the width axis angle in radians from east towards north), then the Int32 ALKIS building function without the 31001 prefix. Unknown use is 9998. Each building part follows its longest footprint edge. Bridges and other non-building structures are excluded. Ground heights of zero fall back to DGM1. The legacy buildings layer is unchanged.
+
+Cache files live under `data/terrain/structures`. TERRAIN_MAX_STRUCTURES defaults to 1024 blocks. Source data comes from [GeoSN](https://www.geodaten.sachsen.de/downloadbereich-digitale-3d-stadtmodelle-4875.html) and the [Bavarian LoD2 catalogue](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2) under the same attribution terms as the maps.
+
+### Ground lookup
+
 Try [Oberwiesenthal](https://snow-globe.ddev.site/Terrain?layer=ground&tile=355456_5587072) or [Munich](https://snow-globe.ddev.site/Terrain?layer=ground&tile=245248_5336960). Round the map selection in EPSG:25833 to a multiple of 128 m on each axis. This lookup uses the 202 and Retry-After protocol below. The worker chooses GeoSN or [Bavarian DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1) at the lookup point. It transforms only that point and centres a 512 m patch on the nearest native 256 m grid intersection. There is no reprojection, interpolation or rounding of elevations.
 
 Original Bavaria GeoTIFFs live under `bayern` in the source cache. The worker reuses GeoSN DGM1 ZIPs. Prepared patches live in `data/terrain/ground`. `TERRAIN_MAX_PATCHES` limits new public windows (default 512). Remove cached windows to rebuild after a source refresh.
@@ -121,7 +131,7 @@ Buildings belong to the tile containing the centre of their bounding box, clampe
 
 Each block lives at `data/terrain/v1/<block>/<revision>/` with a `block.json` and one directory per tile. The revision is derived from the source ZIP hashes and compiler version. Bump the compiler version when changing output. The importer builds in a staging directory and replaces the block's `current` pointer after the revision is complete. Older revisions stay readable while retained on disk.
 
-The worker reads `data/terrain/queue/*.job` in arrival order. Public requests share one file per block. A single worker holds an exclusive filesystem lock and removes each job after publishing the revision or recording a failure. Interrupted jobs resume on restart. The worker reloads its code between jobs when Jenkins replaces `src`.
+The worker reads `data/terrain/queue/*.job` in arrival order within two independent queues. One building import can run alongside one terrain import. Public requests share one file per block. A single worker holds an exclusive filesystem lock and removes each job after publishing the revision or recording a failure. Interrupted jobs resume on restart. The worker reloads its code between jobs when Jenkins replaces `src`.
 
 To bound downloads from public requests, Farah admits at most eight queued jobs and defaults to 32 prepared or pending blocks. Set `TERRAIN_MAX_BLOCKS` in the frontend environment to adjust that ceiling. Zero disables new public imports. Existing tiles and explicit CLI imports remain available. These are block counts, not a byte quota. Retained revisions and ZIPs use additional space.
 

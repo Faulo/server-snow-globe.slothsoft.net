@@ -1,5 +1,6 @@
 """One persistent consumer per Farah data volume. Pending jobs survive restarts."""
 
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import json
 import os
@@ -11,12 +12,15 @@ from urllib.error import HTTPError
 
 from compiler import BLOCK, SIZE, compile_block, project, write_json
 import ground
+import structures
 
 ROOT = Path("data/terrain").resolve()
 
 
 def process(root, job):
     request = json.loads(job.read_text())
+    if "structures" in request:
+        return structures.prepare(root, *request["structures"])
     if "ground" in request:
         return ground.prepare(root, *request["ground"])
     if "horizon" in request:
@@ -53,7 +57,7 @@ def run_job(root, job):
 
 
 def code_version():
-    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py", "ground.py"))
+    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py", "ground.py", "structures.py"))
 
 
 def main():
@@ -63,13 +67,25 @@ def main():
     with (queue / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         print(f"Watching {queue}")
+        # Large CityGML transfers must not block ground requests.
+        pool = ThreadPoolExecutor(max_workers=1)
+        building = None
         while True:
+            if building is not None and building.done():
+                building.result()
+                building = None
             # Jenkins replaces src on the shared app volume during publication.
             if code_version() != version:
+                pool.shutdown()
                 os.execv(sys.executable, [sys.executable, "-Bu", __file__])
-            jobs = sorted(queue.glob("*.job"), key=lambda file: file.stat().st_mtime_ns)
-            if jobs:
-                run_job(ROOT, jobs[0])
+            if building is None:
+                job = min(queue.glob("structures-*.job"), key=lambda file: file.stat().st_mtime_ns, default=None)
+                if job:
+                    building = pool.submit(run_job, ROOT, job)
+            terrain = (file for file in queue.glob("*.job") if not file.name.startswith("structures-"))
+            job = min(terrain, key=lambda file: file.stat().st_mtime_ns, default=None)
+            if job:
+                run_job(ROOT, job)
             else:
                 time.sleep(1)
 

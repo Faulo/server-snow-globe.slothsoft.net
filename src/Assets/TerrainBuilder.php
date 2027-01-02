@@ -31,9 +31,13 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
         $layer = $typedArgs->get('layer', '');
         $revision = $typedArgs->get('revision', '');
         try {
-            if (in_array($layer, ['horizon', 'horizon-image'], true) && $revision === '') {
-                [$status, $path] = (new TerrainQueue($root))->horizon($tile, $typedArgs->get('size', ''), $typedArgs->get('offset', ''));
-                if ($status !== 200) {
+            if (in_array($layer, ['horizon', 'horizon-image', 'structures'], true) && $revision === '') {
+                $queue = new TerrainQueue($root);
+                $offset = $typedArgs->get('offset', '');
+                [$status, $path] = $layer === 'structures'
+                    ? $queue->structures($tile, $offset)
+                    : $queue->horizon($tile, $typedArgs->get('size', ''), $offset);
+                if ($status !== 200 || $path === null) {
                     $this->unavailable($status);
                 }
                 $file = new SplFileInfo($path);

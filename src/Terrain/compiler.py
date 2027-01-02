@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import threading
 import os
 from pathlib import Path
 import shutil
@@ -48,7 +49,7 @@ def fetch(directory, key, product, refresh):
     kind = "citygml" if product == "lod2" else "tiff"
     url = f"https://geocloud.landesvermessung.sachsen.de/public.php/dav/files/{PRODUCTS[product]}/{stem}_{kind}.zip"
     path = directory / f"{product}.zip"
-    part = path.with_suffix(".part")
+    part = path.with_suffix(f".{threading.get_ident()}.part")
     download = refresh or not path.exists()
     try:
         if download:

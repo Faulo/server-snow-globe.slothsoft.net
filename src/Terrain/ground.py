@@ -1,5 +1,6 @@
 """Native DGM1 windows for Unity. Transform the lookup point only, never the rasters."""
 import math
+import threading
 import os
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +24,7 @@ def bavarian_file(source, west, south):
     path = source / "bayern" / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        part = path.with_suffix(".part")
+        part = path.with_suffix(f".{threading.get_ident()}.part")
         try:
             with urlopen(f"https://download1.bayernwolke.de/a/dgm/dgm1/{name}", timeout=45) as response:
                 if response.status != 200:
