@@ -1,17 +1,56 @@
-"""SGB1: flat-topped oriented boxes, one native CityGML block at a time."""
+"""Native CityGML blocks for SGB1 boxes and SGB2 meshes."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import math
 import os
 from pathlib import Path
 import struct
+import tempfile
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 import zipfile
 
 from compiler import BLDG, GML, BLOCK, coordinates, fetch
 import ground
 from meshes import meshes
+
+
+CHUNK = 8 * 1024 * 1024
+
+
+@contextmanager
+def bavarian_gml(url):
+    # A single uncompressed block can exceed 150 MB. Only split a stable, seekable source.
+    with urlopen(Request(url, method="HEAD"), timeout=60) as response:
+        size = int(response.headers.get("Content-Length", 0))
+        tag = response.headers.get("ETag", "")
+        ranges = response.headers.get("Accept-Ranges") == "bytes"
+    if size <= CHUNK or not ranges or not tag.startswith('"'):
+        with urlopen(url, timeout=60) as response:
+            if response.status != 200:
+                raise ValueError("Incomplete CityGML response.")
+            yield response
+        return
+
+    def section(start):
+        end = min(start + CHUNK, size) - 1
+        request = Request(url, headers={"Range": f"bytes={start}-{end}", "If-Match": tag})
+        with urlopen(request, timeout=60) as response:
+            if (response.status != 206 or response.headers.get("ETag") != tag or
+                    response.headers.get("Content-Range") != f"bytes {start}-{end}/{size}"):
+                raise ValueError("Inconsistent CityGML section.")
+            data = response.read(end - start + 2)
+            if len(data) != end - start + 1:
+                raise ValueError("Incomplete CityGML section.")
+            return data
+
+    # Keep both the connection count and buffered sections bounded, even for large cities.
+    with tempfile.TemporaryFile() as stream:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            stream.writelines(pool.map(section, range(0, size, CHUNK), buffersize=3))
+        stream.seek(0)
+        yield stream
 
 
 @contextmanager
@@ -24,12 +63,9 @@ def citygml(source, epsg, west, south):
         with zipfile.ZipFile(path) as archive, archive.open(member) as stream:
             yield stream
     else:
-        # Keep only the compact output. A single uncompressed city tile can exceed 150 MB.
         url = f"https://download1.bayernwolke.de/a/lod2/citygml/{key}.gml"
-        with urlopen(url, timeout=60) as response:
-            if response.status != 200:
-                raise ValueError("Incomplete CityGML response.")
-            yield response
+        with bavarian_gml(url) as stream:
+            yield stream
 
 
 def surface(part, kind):

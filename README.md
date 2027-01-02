@@ -66,6 +66,8 @@ The numeric arguments are the southwest corner in even UTM 33N kilometres. With 
 
 ### Building meshes
 
+On a cache miss the GDAL worker fetches Bavarian CityGML in ordered 8 MiB sections, with up to three concurrent requests. This uses Python 3.14's bounded executor buffer. Require a consistent strong ETag and exact byte ranges before parsing the temporary file. Smaller files and servers without a strong ETag or range support use a single download. Saxony keeps its ZIP path. Only the compact binary remains in the Bavarian cache.
+
 Request [structures-mesh](https://snow-globe.ddev.site/Terrain?layer=structures-mesh&tile=355456_5587072&offset=0_0) with the same ground anchor and block offsets as structures. This layer has its own queue keys and cache under `data/terrain/structures-mesh`. GDAL's OGR constrained Delaunay triangulation runs in the existing worker. Each solid uses one 6.25 cm grid aligned with a footprint edge. Collapsed edges are removed across all faces. A failed solid retries with native points. Skip parts that still fail the closed-shell check. Include closure surfaces between Saxon building parts. No imagery, addresses or authored UVs are transferred.
 
 SGB2 starts with the SGB1 header layout and magic `SGB2`. Read little-endian records to EOF. Each part starts with a UInt32 CRC32 of the building ID for visual variation, then UInt16 function code, point count and face count. Points are Float32 triples of block-local east, block-local north and absolute elevation in metres. Each face has a byte kind (0 ground, 1 wall, 2 roof), a UInt16 triangle count and three UInt16 zero-based point indices per triangle. Winding is outward after swapping north and elevation for Unity. An empty block contains just the header.

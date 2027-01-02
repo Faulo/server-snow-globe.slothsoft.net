@@ -24,6 +24,49 @@ import meshes
 
 
 class TerrainTest(unittest.TestCase):
+    def test_bavarian_sections_are_ordered_complete_and_from_one_revision(self):
+        content = b"0123456789abcdefg"
+
+        def serve(request, timeout):
+            if request.get_method() == "HEAD":
+                response = io.BytesIO()
+                response.headers = {"ETag": '"v1"', "Accept-Ranges": "bytes", "Content-Length": str(len(content))}
+                return response
+            self.assertEqual(request.get_header("If-match"), '"v1"')
+            bounds = request.get_header("Range").split("=")[1]
+            start, end = map(int, bounds.split("-"))
+            response = io.BytesIO(content[start:end + 1])
+            response.status = 206
+            response.headers = {"ETag": '"v1"', "Content-Range": f"bytes {bounds}/{len(content)}"}
+            if start == 4:
+                if fault == "short":
+                    response.truncate(3)
+                elif fault == "changed":
+                    response.headers["ETag"] = '"v2"'
+                elif fault == "ignored":
+                    response.status = 200
+                elif fault == "offset":
+                    response.headers["Content-Range"] = "bytes 0-3/17"
+            return response
+
+        with patch.object(structures, "CHUNK", 4), patch.object(structures, "urlopen", serve):
+            fault = None
+            with structures.citygml(None, 25832, 686000, 5534000) as stream:
+                self.assertEqual(stream.read(), content)
+            for fault in ("short", "changed", "ignored", "offset"):
+                with self.subTest(fault=fault), self.assertRaises(ValueError):
+                    with structures.citygml(None, 25832, 686000, 5534000):
+                        self.fail("Invalid sections reached the parser")
+
+    def test_bavarian_source_without_strong_etag_streams_normally(self):
+        head = io.BytesIO()
+        head.headers = {"Content-Length": "99999999", "Accept-Ranges": "bytes", "ETag": 'W/"weak"'}
+        data = io.BytesIO(b"single response")
+        data.status = 200
+        with patch.object(structures, "urlopen", side_effect=[head, data]):
+            with structures.citygml(None, 25832, 686000, 5534000) as stream:
+                self.assertEqual(stream.read(), b"single response")
+
     def test_mesh_welds_collapsed_edge_and_keeps_saxon_closure_surface(self):
         points = [(0, 0, 3), (0.01, 0, 3), (5, 0, 3), (0, 4, 3), (0, 0, 6)]
         polygons = []
