@@ -5,3 +5,6 @@ slothsoft:
       sitemap: 'farah://slothsoft@snow-globe.slothsoft.net/sitemap'
     translation:
       supportedLanguages: ['en-us']
+  snow-globe:
+    bugs:
+      directory: bugs
