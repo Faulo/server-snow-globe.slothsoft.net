@@ -20,9 +20,9 @@ final class TerrainTest extends TestCase {
         $original = ServerEnvironment::getDataDirectory();
         $root = sys_get_temp_dir() . '/structures-' . bin2hex(random_bytes(6));
         $request = new ServerRequest('GET', 'https://snow-globe.ddev.site/Terrain');
-        $get = static fn(string $offset) => (new LookupPageStrategy())->process($request->withQueryParams([
+        $get = static fn(string $offset, string $layer = 'structures') => (new LookupPageStrategy())->process($request->withQueryParams([
             'tile' => '245248_5336960',
-            'layer' => 'structures',
+            'layer' => $layer,
             'offset' => $offset
         ]));
         try {
@@ -41,6 +41,17 @@ final class TerrainTest extends TestCase {
             self::assertSame(200, $response->getStatusCode());
             self::assertStringStartsWith('application/octet-stream', $response->getHeaderLine('Content-Type'));
             self::assertSame($bytes, (string) $response->getBody());
+
+            self::assertSame(202, $get('0_0', 'structures-mesh')->getStatusCode());
+            $job = "$root/terrain/queue/structures-mesh-25832_690000_5334000.job";
+            self::assertSame(['structures' => [25832, 690000, 5334000, true]], json_decode(file_get_contents($job), true));
+            $mesh = pack('a4VVV', 'SGB2', 25832, 690000, 5334000);
+            $fs->dumpFile("$root/terrain/structures-mesh/25832_690000_5334000.bin", $mesh);
+            $response = $get('0_0', 'structures-mesh');
+            self::assertSame(200, $response->getStatusCode());
+            self::assertStringStartsWith('application/octet-stream', $response->getHeaderLine('Content-Type'));
+            self::assertSame($mesh, (string) $response->getBody());
+            self::assertSame($bytes, (string) $get('0_0')->getBody());
         } finally {
             ServerEnvironment::setDataDirectory($original);
             $fs->remove($root);

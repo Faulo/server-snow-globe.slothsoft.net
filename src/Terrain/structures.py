@@ -11,6 +11,7 @@ import zipfile
 
 from compiler import BLDG, GML, BLOCK, coordinates, fetch
 import ground
+from meshes import meshes
 
 
 @contextmanager
@@ -71,11 +72,13 @@ def boxes(stream, west, south, ground_height):
         building.clear()
 
 
-def prepare(root, epsg, west, south):
+def prepare(root, epsg, west, south, detailed=False):
     if epsg not in (ground.SAXONY, ground.BAVARIA) or west % BLOCK or south % BLOCK:
         raise ValueError("Invalid building block.")
     source = Path(os.environ.get("TERRAIN_SOURCES", root / "sources")).resolve()
-    path = root / "structures" / f"{epsg}_{west}_{south}.bin"
+    revision = "SGB2" if detailed else "SGB1"
+    directory = "structures-mesh" if detailed else "structures"
+    path = root / directory / f"{epsg}_{west}_{south}.bin"
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".part")
     rasters = {}
@@ -96,9 +99,10 @@ def prepare(root, epsg, west, south):
 
     try:
         with citygml(source, epsg, west, south) as stream, temp.open("wb") as target:
-            target.write(struct.pack("<4siii", b"SGB1", epsg, west, south))
-            target.writelines(boxes(stream, west, south, ground_height))
+            target.write(struct.pack("<4siii", revision.encode(), epsg, west, south))
+            generate = meshes if detailed else boxes
+            target.writelines(generate(stream, west, south, ground_height))
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
-    return {"block": path.stem, "revision": "SGB1", "tiles": 1}
+    return {"block": path.stem, "revision": revision, "tiles": 1}

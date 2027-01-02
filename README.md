@@ -64,6 +64,12 @@ The numeric arguments are the southwest corner in even UTM 33N kilometres. With 
 
 ## Native terrain for the game
 
+### Building meshes
+
+Request [structures-mesh](https://snow-globe.ddev.site/Terrain?layer=structures-mesh&tile=355456_5587072&offset=0_0) with the same ground anchor and block offsets as structures. This layer has its own queue keys and cache under `data/terrain/structures-mesh`. GDAL's OGR constrained Delaunay triangulation runs in the existing worker. Each solid uses one 6.25 cm grid aligned with a footprint edge. Collapsed edges are removed across all faces. A failed solid retries with native points. Skip parts that still fail the closed-shell check. Include closure surfaces between Saxon building parts. No imagery, addresses or authored UVs are transferred.
+
+SGB2 starts with the SGB1 header layout and magic `SGB2`. Read little-endian records to EOF. Each part starts with a UInt32 CRC32 of the building ID for visual variation, then UInt16 function code, point count and face count. Points are Float32 triples of block-local east, block-local north and absolute elevation in metres. Each face has a byte kind (0 ground, 1 wall, 2 roof), a UInt16 triangle count and three UInt16 zero-based point indices per triangle. Winding is outward after swapping north and elevation for Unity. An empty block contains just the header.
+
 ### Building boxes
 
 [Structures at Oberwiesenthal](https://snow-globe.ddev.site/Terrain?layer=structures&tile=355456_5587072&offset=0_0) use a published ground lookup. The signed offset counts 2 km CityGML blocks east and north from the block containing the patch centre. Only blocks intersecting the 4,608 m window are accepted. HTTP 202 queues preparation. Each provider uses its native grid. A header alone denotes an empty block.

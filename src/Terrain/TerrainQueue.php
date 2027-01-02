@@ -48,7 +48,7 @@ final class TerrainQueue {
      *
      * @return array{int, ?string}
      */
-    public function structures(string $tile, string $offset): array {
+    public function structures(string $tile, string $offset, bool $detailed = false): array {
         if (! preg_match('/^\d{1,9}_\d{1,9}$/D', $tile) || ! preg_match('/^(0|-?[12])_(0|-?[12])$/D', $offset, $match)) {
             throw new InvalidArgumentException('Invalid building block.');
         }
@@ -65,8 +65,12 @@ final class TerrainQueue {
         }
         $block = [$patch['epsg'], $west, $south];
         $key = implode('_', $block);
-        $file = "$this->root/structures/$key.bin";
-        $status = is_file($file) ? 200 : $this->submit("structures-$key", ['structures' => $block], $file, 'structures/*.bin', 'TERRAIN_MAX_STRUCTURES', 1024);
+        $directory = $detailed ? 'structures-mesh' : 'structures';
+        if ($detailed) {
+            $block[] = true;
+        }
+        $file = "$this->root/$directory/$key.bin";
+        $status = is_file($file) ? 200 : $this->submit("$directory-$key", ['structures' => $block], $file, "$directory/*.bin", 'TERRAIN_MAX_STRUCTURES', 1024);
         return [$status, $file];
     }
 

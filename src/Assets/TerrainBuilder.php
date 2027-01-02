@@ -31,11 +31,11 @@ final class TerrainBuilder implements ExecutableBuilderStrategyInterface {
         $layer = $typedArgs->get('layer', '');
         $revision = $typedArgs->get('revision', '');
         try {
-            if (in_array($layer, ['horizon', 'horizon-image', 'structures'], true) && $revision === '') {
+            if (in_array($layer, ['horizon', 'horizon-image', 'structures', 'structures-mesh'], true) && $revision === '') {
                 $queue = new TerrainQueue($root);
                 $offset = $typedArgs->get('offset', '');
-                [$status, $path] = $layer === 'structures'
-                    ? $queue->structures($tile, $offset)
+                [$status, $path] = str_starts_with($layer, 'structures')
+                    ? $queue->structures($tile, $offset, $layer === 'structures-mesh')
                     : $queue->horizon($tile, $typedArgs->get('size', ''), $offset);
                 if ($status !== 200 || $path === null) {
                     $this->unavailable($status);

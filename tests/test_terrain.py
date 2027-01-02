@@ -20,9 +20,37 @@ import compiler
 import ground
 import worker
 import structures
+import meshes
 
 
 class TerrainTest(unittest.TestCase):
+    def test_mesh_welds_collapsed_edge_and_keeps_saxon_closure_surface(self):
+        points = [(0, 0, 3), (0.01, 0, 3), (5, 0, 3), (0, 4, 3), (0, 0, 6)]
+        polygons = []
+        for name, ids in [('Ground', [0, 3, 2, 1]), ('Wall', [0, 1, 2, 4]),
+                          ('Closure', [0, 4, 3]), ('Roof', [2, 3, 4])]:
+            text = ' '.join(str(v) for i in ids + ids[:1] for v in points[i])
+            polygons.append(f'<b:{name}Surface><g:Polygon><g:exterior><g:posList>{text}</g:posList>'
+                            f'</g:exterior></g:Polygon></b:{name}Surface>')
+        xml = f'<b:Building xmlns:b="{compiler.BLDG[1:-1]}" xmlns:g="{compiler.GML[1:-1]}" g:id="home">' \
+              f'<b:function>31001_1000</b:function>{"".join(polygons)}</b:Building>'
+        with tempfile.TemporaryDirectory() as folder, patch.object(structures, "citygml", return_value=io.StringIO(xml)):
+            root = Path(folder)
+            structures.prepare(root, 25833, 0, 0, True)
+            data = (root / "structures-mesh/25833_0_0.bin").read_bytes()
+            self.assertEqual((b"SGB2", 25833, 0, 0), struct.unpack_from("<4siii", data))
+            self.assertEqual((1000, 4, 4), struct.unpack_from("<HHH", data, 20))
+            self.assertEqual([0, 1, 1, 2], [data[74 + 9 * i] for i in range(4)])
+
+    def test_courtyard_has_no_triangles_in_the_hole(self):
+        rings = [[(0, 0, 5), (10, 0, 5), (10, 10, 5), (0, 10, 5)],
+                 [(4, 4, 5), (4, 6, 5), (6, 6, 5), (6, 4, 5)]]
+        points = {}
+        triangles = list(meshes.triangles(rings, points))
+        xyz = np.array(list(points))
+        area = sum(np.cross(xyz[c] - xyz[a], xyz[b] - xyz[a])[2] / 2 for a, b, c in triangles)
+        self.assertEqual(96, area)
+
     def test_buildings_preserve_rotation_parts_and_function_and_repair_zero_ground(self):
         part = """<b:BuildingPart>
             <b:GroundSurface><g:exterior><g:posList>100 200 0 106 208 0 102 211 0 96 203 0 100 200 0</g:posList></g:exterior></b:GroundSurface>

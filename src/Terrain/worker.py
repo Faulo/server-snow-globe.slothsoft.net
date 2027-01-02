@@ -57,7 +57,7 @@ def run_job(root, job):
 
 
 def code_version():
-    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py", "ground.py", "structures.py"))
+    return tuple(Path(__file__).with_name(name).stat().st_mtime_ns for name in ("worker.py", "compiler.py", "ground.py", "structures.py", "meshes.py"))
 
 
 def main():
